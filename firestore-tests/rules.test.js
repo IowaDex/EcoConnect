@@ -25,6 +25,7 @@ const {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } = require('firebase/firestore');
 
@@ -545,17 +546,67 @@ test('a resident uploads an ID and may replace it while pending or after a rejec
     status: 'pending',
     accountType: 'resident',
     document: {dataUrl: 'data:image/jpeg;base64,AAAA'},
+    consentVersion: '1',
+    consentAt: Timestamp.now(),
     ...overrides,
   });
   await assertSucceeds(setDoc(doc(as('alice'), 'verificationRequests/alice'), id()));
-  await assertSucceeds(getDoc(doc(as('alice'), 'verificationRequests/alice')));
-  // The ID is private to its owner and the barangay desk.
+  // The resident reads status from their own profile, never the ID record.
+  await assertFails(getDoc(doc(as('alice'), 'verificationRequests/alice')));
   await assertFails(getDoc(doc(as('bob'), 'verificationRequests/alice')));
   await assertFails(getDoc(doc(as('dan'), 'verificationRequests/alice')));
   await assertSucceeds(getDoc(doc(as('root'), 'verificationRequests/alice')));
+  await assertFails(setDoc(
+    doc(as('alice'), 'verificationRequests/plain-number'),
+    id({idNumber: '123456789'}),
+  ));
+  await assertSucceeds(setDoc(
+    doc(as('alice'), 'verificationRequests/reviewed-fields'),
+    id({
+      ocrFields: {
+        name: 'Resident Name',
+        birthdate: '1990-01-02',
+        address: 'Batasan Hills, Quezon City',
+      },
+      consentVersion: '1',
+      consentAt: Timestamp.now(),
+    }),
+  ));
+  await assertSucceeds(setDoc(
+    doc(as('bob'), 'verificationRequests/bob'),
+    id({userId: 'bob', ocrFields: {name: 'Resident Name'}}),
+  ));
+  await assertSucceeds(setDoc(
+    doc(as('alice'), 'verificationRequests/alice'),
+    id({ocrFields: {address: 'Batasan Hills'}}),
+  ));
+  await assertFails(setDoc(
+    doc(as('alice'), 'verificationRequests/raw-id-field'),
+    id({
+      ocrFields: {
+        name: 'Resident Name',
+        birthdate: '1990-01-02',
+        address: 'Batasan Hills, Quezon City',
+        idNumber: '123456789',
+      },
+    }),
+  ));
+  await assertFails(setDoc(
+    doc(as('alice'), 'verificationRequests/consent-without-time'),
+    id({consentAt: null}),
+  ));
+  await assertFails(updateDoc(doc(as('alice'), 'verificationRequests/alice'), {
+    retentionDeleteAt: Timestamp.fromDate(
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    ),
+  }));
   // Nobody files an ID in another resident's name, nor approves themselves.
   await assertFails(setDoc(doc(as('bob'), 'verificationRequests/bob'), id()));
   await assertFails(setDoc(doc(as('bob'), 'verificationRequests/bob2'), id({userId: 'bob', status: 'verified'})));
+  await assertFails(setDoc(
+    doc(as('alice'), 'verificationRequests/forged-precheck'),
+    id({precheckStatus: 'verified'}),
+  ));
   // A resident swaps in a clearer photo while the desk is still looking.
   await assertSucceeds(setDoc(
       doc(as('alice'), 'verificationRequests/alice'),
@@ -585,6 +636,8 @@ test('a resident resubmits an ID saved by an older version of the app', async ()
     status: 'pending',
     accountType: 'resident',
     document: {dataUrl: 'data:image/jpeg;base64,CCCC'},
+    consentVersion: '1',
+    consentAt: Timestamp.now(),
   };
   // The desk rejected the last photo, but the record it left behind names no
   // owner and carries a status this build never sends. The resident still owns
@@ -620,6 +673,27 @@ test('a resident resubmits an ID saved by an older version of the app', async ()
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), {
     verificationStatus: 'rejected', rejectionReason: null,
   }));
+});
+
+test('ID fingerprints are private and writable only by trusted server code', async () => {
+  await env.withSecurityRulesDisabled((context) =>
+    setDoc(doc(context.firestore(), 'idNumberFingerprints/fingerprint-1'), {
+      fingerprint: 'fingerprint-1',
+      uid: 'alice',
+      createdAt: Timestamp.now(),
+    }));
+
+  const ref = (uid) => doc(as(uid), 'idNumberFingerprints/fingerprint-1');
+  await assertFails(getDoc(ref('alice')));
+  await assertFails(getDoc(ref('bob')));
+  await assertFails(setDoc(ref('alice'), {uid: 'alice'}));
+  await assertFails(updateDoc(ref('alice'), {uid: 'bob'}));
+  await assertSucceeds(getDoc(ref('root')));
+  await assertSucceeds(getDocs(query(
+    collection(as('root'), 'idNumberFingerprints'),
+    where('uid', '==', 'alice'),
+  )));
+  await assertSucceeds(deleteDoc(ref('root')));
 });
 
 test('a device token belongs to its owner and must be a real token', async () => {

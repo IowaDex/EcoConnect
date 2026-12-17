@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../services/auth_service.dart';
 import '../../../core/utils/image_payload.dart';
+import '../../verification/models/id_verification_result.dart';
 
 // Screens get these types through the provider, not the service.
 export '../models/user.dart';
@@ -81,6 +82,10 @@ class AuthProvider extends ChangeNotifier {
     Map<String, dynamic>? profile,
     AccountType accountType = AccountType.resident,
     UploadPayload? verificationDocument,
+    IdVerificationStatus? precheckStatus,
+    String? precheckReason,
+    Map<String, String>? reviewedOcrFields,
+    String? consentVersion,
   }) async {
     _setLoading(true);
     _clearError();
@@ -93,6 +98,10 @@ class AuthProvider extends ChangeNotifier {
         profile: profile,
         accountType: accountType,
         verificationDocument: verificationDocument,
+        precheckStatus: precheckStatus,
+        precheckReason: precheckReason,
+        reviewedOcrFields: reviewedOcrFields,
+        consentVersion: consentVersion,
       );
       return true;
     } catch (e) {

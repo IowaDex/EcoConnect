@@ -8,13 +8,11 @@ import 'package:provider/provider.dart';
 import '../../../core/design/eco_tokens.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/utils/image_payload.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/desk_ui.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_skeleton.dart';
-import '../../../core/widgets/image_picker_field.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_badge.dart';
@@ -35,7 +33,6 @@ import '../../requests/models/collection_request.dart';
 import '../../requests/services/collection_request_service.dart';
 import '../../route/models/collection_route.dart';
 import '../../route/services/route_service.dart';
-import '../../verification/services/verification_service.dart';
 import '../widgets/profile_sheet.dart';
 import '../widgets/user_avatar.dart';
 
@@ -781,56 +778,17 @@ class _LiveDotState extends State<_LiveDot>
 /// The upload is the one action the resident can take. Everything else on the
 /// dashboard stays locked until staff approve the ID, so the screen never
 /// looks broken or half-finished.
-class _VerificationGateCard extends StatefulWidget {
+class _VerificationGateCard extends StatelessWidget {
   const _VerificationGateCard({required this.user});
 
   final AppUser user;
 
   @override
-  State<_VerificationGateCard> createState() => _VerificationGateCardState();
-}
-
-class _VerificationGateCardState extends State<_VerificationGateCard> {
-  UploadPayload? _document;
-  bool _busy = false;
-
-  Future<void> _submit() async {
-    final document = _document;
-    if (document == null) {
-      AppFeedback.error(context, 'Choose a photo of your ID first.');
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      await VerificationService().submitId(
-        userId: widget.user.uid,
-        name: widget.user.displayName ?? 'Resident',
-        email: widget.user.email ?? '',
-        phone: widget.user.phone,
-        barangay: widget.user.barangay,
-        document: document,
-      );
-      if (!mounted) return;
-      setState(() => _document = null);
-      // The desk may have approved the account while this screen was open.
-      await context.read<AuthProvider>().refreshUser();
-      if (!mounted) return;
-      AppFeedback.success(
-        context,
-        'ID submitted. Barangay staff will review it shortly.',
-      );
-    } catch (e) {
-      if (mounted) AppFeedback.error(context, AppFeedback.describe(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final user = widget.user;
-    final rejected = user.verificationStatus == VerificationStatus.rejected;
-    final reason = user.rejectionReason?.trim();
+    final currentUser = user;
+    final rejected =
+        currentUser.verificationStatus == VerificationStatus.rejected;
+    final reason = currentUser.rejectionReason?.trim();
     final accent = rejected ? AppColors.error : AppColors.warning;
 
     return DeskRailCard(
@@ -891,27 +849,13 @@ class _VerificationGateCardState extends State<_VerificationGateCard> {
             style: EcoType.bodySmall(context, color: AppColors.inkMuted),
           ),
           const SizedBox(height: EcoSpace.md),
-          ImagePickerField(
-            value: _document,
-            onChanged: (value) => setState(() => _document = value),
-            label: rejected
-                ? 'Upload a new ID'
-                : 'Valid ID or proof of residence',
-            helper:
-                'JPG, PNG or PDF · name and Batasan Hills address must be '
-                'readable',
-            documentMode: true,
-            previewHeight: 150,
-          ),
-          const SizedBox(height: EcoSpace.md),
           PrimaryButton(
             label: rejected
                 ? 'Resubmit my ID'
-                : user.verificationStatus == VerificationStatus.pending
+                : currentUser.verificationStatus == VerificationStatus.pending
                 ? 'Replace my ID'
                 : 'Submit ID for review',
-            loading: _busy,
-            onPressed: _submit,
+            onPressed: () => context.push('/verify-identity'),
           ),
         ],
       ),

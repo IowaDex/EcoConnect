@@ -63,6 +63,8 @@ const idDocument = (uid, marker = 'AAAA') => ({
   accountType: 'resident',
   document: {dataUrl: `data:image/png;base64,${marker}`},
   status: 'pending',
+  consentVersion: '1',
+  consentAt: Timestamp.now(),
   submittedAt: Timestamp.now(),
 });
 

@@ -4,12 +4,12 @@ import 'package:latlong2/latlong.dart';
 
 import '../theme/app_colors.dart';
 import 'batasan_boundary.dart';
+import 'batasan_vector_map.dart';
 
 /// Shared Leaflet-style map setup for EcoConnect.
 ///
-/// Every map is scoped to Barangay Batasan Hills, Quezon City. The boundary
-/// comes from OpenStreetMap (relation 1762720): everything outside it is dimmed
-/// and outlined, and the camera cannot wander off to the rest of Metro Manila.
+/// Every map uses local OpenStreetMap features clipped to Barangay Batasan
+/// Hills, Quezon City, and keeps the camera within the barangay's bounding box.
 class BatasanHills {
   const BatasanHills._();
 
@@ -22,7 +22,7 @@ class BatasanHills {
   /// Zoomed out just far enough to see the whole barangay.
   static const double minZoom = 14;
 
-  /// OpenStreetMap has no more detail than this over the barangay.
+  /// Maximum zoom for the local vector basemap.
   static const double maxZoom = 18;
 
   /// The barangay outline, drawn as the map's border.
@@ -34,34 +34,13 @@ class BatasanHills {
     const LatLng(14.69917, 121.11145),
   );
 
-  /// How far past the barangay line the camera may travel. Generous enough
-  /// that the dimmed surroundings stay reachable, so panning never stops dead
-  /// on the border.
-  static final LatLngBounds panBounds = _inflate(bounds, 0.6);
+  /// Restrict the camera centre to the barangay's bounding box.
+  static final LatLngBounds panBounds = bounds;
 
-  /// Keeps the camera centre near the barangay, the way Leaflet's `maxBounds`
-  /// does, while still letting the user look at what surrounds it.
+  /// Keeps the camera centre within the barangay's bounding box.
   static final CameraConstraint constraint = CameraConstraint.containCenter(
     bounds: panBounds,
   );
-
-  static LatLngBounds _inflate(LatLngBounds box, double factor) {
-    final dLat = (box.north - box.south) * factor;
-    final dLon = (box.east - box.west) * factor;
-    return LatLngBounds(
-      LatLng(box.south - dLat, box.west - dLon),
-      LatLng(box.north + dLat, box.east + dLon),
-    );
-  }
-
-  /// A rectangle big enough to cover the viewport at [minZoom], with the
-  /// barangay punched out of it as a hole.
-  static final List<LatLng> _surroundings = <LatLng>[
-    LatLng(bounds.south - 1, bounds.west - 1),
-    LatLng(bounds.south - 1, bounds.east + 1),
-    LatLng(bounds.north + 1, bounds.east + 1),
-    LatLng(bounds.north + 1, bounds.west - 1),
-  ];
 
   /// Map options pinned to the barangay. Pass [fit] to frame a set of points,
   /// or [center]/[zoom] to open somewhere specific inside the barangay.
@@ -82,6 +61,7 @@ class BatasanHills {
           : CameraFit.bounds(bounds: fit, padding: fitPadding),
       minZoom: minZoom,
       maxZoom: maxZoom,
+      backgroundColor: const Color(0xFFF4F2EC),
       cameraConstraint: constraint,
       interactionOptions: InteractionOptions(
         flags: interactive
@@ -93,43 +73,11 @@ class BatasanHills {
     );
   }
 
-  /// The OpenStreetMap tile layer every map shares.
-  static TileLayer tiles({TileProvider? tileProvider}) => TileLayer(
-    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    userAgentPackageName: 'com.example.ecoconnect',
-    maxZoom: maxZoom,
-    tileProvider: tileProvider,
-  );
-
-  /// Dims everything outside the barangay and outlines its boundary.
-  ///
-  /// Place it directly above [tiles] so the map stays readable outside while
-  /// markers and routes still draw on top, at full brightness.
-  static PolygonLayer boundaryLayer() => PolygonLayer(
-    polygons: [
-      // Everything but the barangay, washed out.
-      Polygon(
-        points: _surroundings,
-        holePointsList: const [batasanHillsBoundary],
-        color: AppColors.darkGreen.withValues(alpha: 0.42),
-        isFilled: true,
-      ),
-      // A pale halo under the line keeps it legible over the dimmed area.
-      Polygon(
-        points: batasanHillsBoundary,
-        borderColor: Colors.white.withValues(alpha: 0.92),
-        borderStrokeWidth: 8,
-      ),
-      Polygon(
-        points: batasanHillsBoundary,
-        borderColor: AppColors.primary,
-        borderStrokeWidth: 4,
-      ),
-    ],
-  );
+  /// Local OpenStreetMap features clipped to the barangay polygon.
+  static Widget vectorLayer() => const BatasanVectorMapLayer();
 }
 
-/// Leaflet-style credit required by the OpenStreetMap tile usage policy.
+/// Attribution required for the OpenStreetMap data used by the vector basemap.
 class OsmAttribution extends StatelessWidget {
   const OsmAttribution({super.key, this.alignment = Alignment.bottomRight});
 
@@ -144,7 +92,7 @@ class OsmAttribution extends StatelessWidget {
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Text(
-            'Leaflet | © OpenStreetMap contributors',
+            '© OpenStreetMap contributors',
             style: TextStyle(fontSize: 8, color: AppColors.inkMuted),
           ),
         ),

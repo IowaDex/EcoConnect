@@ -21,8 +21,10 @@ import '../widgets/password_strength.dart';
 import '../widgets/social_button.dart';
 import '../../../core/widgets/brand_wordmark.dart';
 import '../../../core/widgets/primary_button.dart';
-import '../../../core/widgets/image_picker_field.dart';
-import '../../../core/utils/image_payload.dart';
+import '../../verification/models/id_submission_review.dart';
+import '../../verification/models/id_verification_result.dart';
+import '../../verification/services/id_number_fingerprint_service.dart';
+import '../../verification/widgets/id_capture_review_form.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -62,8 +64,7 @@ class _SignupScreenState extends State<SignupScreen> {
   /// free-text fallback is applied.
   String? _area;
 
-  /// The resident's valid ID, checked by the barangay before they can sign in.
-  UploadPayload? _idDocument;
+  IdSubmissionReview? _idReview;
 
   @override
   void dispose() {
@@ -188,13 +189,18 @@ class _SignupScreenState extends State<SignupScreen> {
 
   /// The area as it is stored: the picked option, or the typed one when the
   /// resident chose "Other / Not Listed".
-  String get _resolvedArea => ResidentAreas.isOther(_area)
-      ? _areaOther.text.trim()
-      : (_area ?? '');
+  String get _resolvedArea =>
+      ResidentAreas.isOther(_area) ? _areaOther.text.trim() : (_area ?? '');
 
   Future<void> _submit() async {
-    if (_idDocument == null) {
-      _toast('Please upload a valid ID first');
+    final review = _idReview?.forRegisteredName(_name.text.trim());
+    if (review == null) {
+      _toast('Capture or choose a photo of your ID first.');
+      return;
+    }
+    if (review.correctionValidation.status ==
+        IdVerificationCorrectionStatus.rejected) {
+      _toast('This ID is not registered to Batasan Hills.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -205,7 +211,14 @@ class _SignupScreenState extends State<SignupScreen> {
       email: _email.text.trim(),
       password: _password.text,
       accountType: AccountType.resident,
-      verificationDocument: _idDocument,
+      verificationDocument: review.document,
+      precheckStatus: IdVerificationStatus.needsManualReview,
+      precheckReason:
+          review.localResultStatus == IdVerificationStatus.needsManualReview
+          ? 'Local text pre-screen requires staff review.'
+          : null,
+      reviewedOcrFields: review.ocrFields,
+      consentVersion: IdCaptureReviewForm.consentVersion,
       profile: {
         if (_birthdate != null) 'birthdate': _birthdate!.toIso8601String(),
         if (_birthdate != null) 'age': _ageFromBirthdate(_birthdate!),
@@ -221,8 +234,32 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!mounted) return;
 
     if (success) {
-      // Still signed in: the next step confirms the emailed link.
-      context.go('/verify-email');
+      var checkWarning = false;
+      if (review.hasIdNumber) {
+        try {
+          // AuthService has already created the pending request; this callable
+          // receives the number only for its private fingerprint check.
+          await IdNumberFingerprintService().check(
+            review.idNumber,
+            precheckStatus: review.localResultStatus,
+          );
+        } catch (_) {
+          checkWarning = true;
+        }
+      } else {
+        checkWarning = true;
+      }
+
+      // Still signed in: the next step confirms the emailed link. A failed
+      // duplicate check does not undo the account or request.
+      if (checkWarning && mounted) {
+        _toast(
+          'Your account and ID request were created. The private duplicate '
+          'check could not be completed, so your ID will remain in manual '
+          'staff review. Continue with email verification.',
+        );
+      }
+      if (mounted) context.go('/verify-email');
     } else if (auth.error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -437,11 +474,7 @@ class _SignupScreenState extends State<SignupScreen> {
               ),
               SizedBox(width: 14),
               SocialSignInButton(
-                mark: Icon(
-                  Icons.facebook,
-                  size: 19,
-                  color: Color(0xFF1877F2),
-                ),
+                mark: Icon(Icons.facebook, size: 19, color: Color(0xFF1877F2)),
                 tooltip: 'Continue with Facebook',
               ),
             ],
@@ -516,8 +549,7 @@ class _SignupScreenState extends State<SignupScreen> {
             hint: 'Select your subdivision, area or sitio',
             controller: _areaText,
             onTap: _pickArea,
-            validator: (_) =>
-                _area == null ? 'Please select your area' : null,
+            validator: (_) => _area == null ? 'Please select your area' : null,
           ),
           // "Other / Not Listed" is the only option that needs typing, so the
           // extra field appears only when it is picked.
@@ -562,14 +594,9 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ImagePickerField(
-            key: const ValueKey('id-upload'),
-            label: 'Valid ID',
-            helper: 'Photo or PDF · only you and barangay staff can see it',
-            documentMode: true,
-            previewHeight: 150,
-            value: _idDocument,
-            onChanged: (value) => setState(() => _idDocument = value),
+          IdCaptureReviewForm(
+            registeredName: _name.text.trim(),
+            onChanged: (value) => setState(() => _idReview = value),
           ),
           const SizedBox(height: 22),
           PrimaryButton(

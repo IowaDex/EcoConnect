@@ -4,18 +4,20 @@ import 'package:provider/provider.dart';
 import '../../../core/design/eco_tokens.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/utils/image_payload.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/desk_ui.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_page.dart';
-import '../../../core/widgets/image_picker_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/models/account_type.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../models/id_submission_review.dart';
+import '../models/id_verification_result.dart';
 import '../models/verification_request.dart';
+import '../services/id_number_fingerprint_service.dart';
 import '../services/verification_service.dart';
+import '../widgets/id_capture_review_form.dart';
 
 /// Lets a signed-in resident upload or replace the ID the barangay checks.
 ///
@@ -32,15 +34,20 @@ class VerifyIdentityScreen extends StatefulWidget {
 
 class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
   final _service = VerificationService();
-  UploadPayload? _document;
+  IdSubmissionReview? _review;
   bool _busy = false;
 
   Future<void> _submit() async {
     final user = context.read<AuthProvider>().currentUser;
-    final document = _document;
+    final review = _review;
     if (user == null) return;
-    if (document == null) {
-      AppFeedback.error(context, 'Choose a photo of your ID first.');
+    if (review == null) {
+      AppFeedback.error(context, 'Capture or choose a photo of your ID first.');
+      return;
+    }
+    if (review.correctionValidation.status ==
+        IdVerificationCorrectionStatus.rejected) {
+      AppFeedback.error(context, 'This ID is not registered to Batasan Hills.');
       return;
     }
     setState(() => _busy = true);
@@ -51,21 +58,58 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
         email: user.email ?? '',
         phone: user.phone,
         barangay: user.barangay,
-        document: document,
+        document: review.document,
+        ocrFields: review.ocrFields,
+        consentVersion: IdCaptureReviewForm.consentVersion,
       );
+      var checkWarning = false;
+      if (review.hasIdNumber) {
+        try {
+          await IdNumberFingerprintService().check(
+            review.idNumber,
+            precheckStatus: review.localResultStatus,
+          );
+        } catch (_) {
+          checkWarning = true;
+          await _keepManualReview(user.uid);
+        }
+      } else {
+        checkWarning = true;
+        await _keepManualReview(user.uid);
+      }
       if (!mounted) return;
-      setState(() => _document = null);
+      setState(() => _review = null);
       // The profile now says 'pending'; carry that to the dashboard behind.
       await context.read<AuthProvider>().refreshUser();
       if (!mounted) return;
-      AppFeedback.success(
-        context,
-        'ID submitted. Barangay staff will review it shortly.',
-      );
+      if (checkWarning) {
+        AppFeedback.info(
+          context,
+          'Your ID was submitted. The private duplicate check could not be '
+          'completed, so staff will review it manually.',
+        );
+      } else {
+        AppFeedback.success(
+          context,
+          'ID submitted. Barangay staff will review it shortly.',
+        );
+      }
     } catch (e) {
       if (mounted) AppFeedback.error(context, AppFeedback.describe(e));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _keepManualReview(String userId) async {
+    try {
+      await _service.setPrecheckStatus(
+        userId: userId,
+        status: IdVerificationStatus.needsManualReview,
+        reason: 'Private duplicate check requires staff review.',
+      );
+    } catch (_) {
+      // submitId always creates the request with manual review as its status.
     }
   }
 
@@ -79,7 +123,9 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
     return EcoPageScaffold(
       eyebrow: 'RESIDENT · IDENTITY',
       title: 'Verify my identity',
-      subtitle: 'Only you and barangay staff can see the ID you upload here.',
+      subtitle:
+          'Only authorized admin reviewers can view your ID image. Your '
+          'verification status stays visible to you.',
       onBack: () => ecoBack(context, '/user'),
       body: StreamBuilder<VerificationRequest?>(
         stream: _service.watchMine(user.uid),
@@ -104,21 +150,15 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                 const SizedBox(height: EcoSpace.lg),
                 const DeskSectionHeader(
                   icon: Icons.upload_file_rounded,
-                  title: 'Upload your ID',
+                  title: 'Capture your ID',
                   subtitle:
-                      'JPG, PNG or PDF. The name and the Batasan Hills '
-                      'address must be readable.',
+                      'Capture or choose a clear ID photo. Check the text '
+                      'we read and correct anything that is unclear.',
                 ),
                 const SizedBox(height: EcoSpace.sm),
-                ImagePickerField(
-                  value: _document,
-                  onChanged: (value) => setState(() => _document = value),
-                  label: 'Barangay ID or proof of residence',
-                  helper:
-                      'A flat, well-lit photo works best. Blurred corners are '
-                      'the usual reason an ID is sent back.',
-                  documentMode: true,
-                  previewHeight: 170,
+                IdCaptureReviewForm(
+                  registeredName: user.displayName ?? 'Resident',
+                  onChanged: (value) => setState(() => _review = value),
                 ),
                 const SizedBox(height: EcoSpace.md),
                 PrimaryButton(

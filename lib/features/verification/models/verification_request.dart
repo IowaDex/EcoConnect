@@ -2,13 +2,35 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/utils/image_payload.dart';
 import '../../auth/models/account_type.dart';
+import 'id_verification_result.dart';
 
 DateTime? _asDate(dynamic raw) => raw is Timestamp ? raw.toDate() : null;
 
-/// A government personnel ID submitted for barangay review.
+IdVerificationStatus? _precheckStatus(dynamic raw) {
+  if (raw is! String) return null;
+  for (final status in IdVerificationStatus.values) {
+    if (status.name == raw) return status;
+  }
+  return null;
+}
+
+Map<String, String>? _ocrFields(dynamic raw) {
+  if (raw is! Map) return null;
+  const allowedFields = {'name', 'birthdate', 'address'};
+  final fields = <String, String>{
+    for (final entry in raw.entries)
+      if (entry.key is String &&
+          allowedFields.contains(entry.key) &&
+          entry.value is String)
+        entry.key: entry.value as String,
+  };
+  return fields.isEmpty ? null : Map.unmodifiable(fields);
+}
+
+/// An identity document submitted for barangay review.
 ///
-/// Stored separately from the user profile so the document is only readable
-/// by its owner and by barangay staff, never by other residents.
+/// ID bytes and review metadata are admin-only. Residents read their status
+/// and rejection reason from their own user profile.
 class VerificationRequest {
   const VerificationRequest({
     required this.id,
@@ -24,6 +46,9 @@ class VerificationRequest {
     this.reviewedBy,
     this.reviewedAt,
     this.rejectionReason,
+    this.precheckStatus,
+    this.precheckReason,
+    this.ocrFields,
   });
 
   final String id;
@@ -39,6 +64,9 @@ class VerificationRequest {
   final String? reviewedBy;
   final DateTime? reviewedAt;
   final String? rejectionReason;
+  final IdVerificationStatus? precheckStatus;
+  final String? precheckReason;
+  final Map<String, String>? ocrFields;
 
   static VerificationRequest fromDoc(String id, Map<String, dynamic> data) {
     return VerificationRequest(
@@ -55,6 +83,9 @@ class VerificationRequest {
       reviewedBy: data['reviewedBy'] as String?,
       reviewedAt: _asDate(data['reviewedAt']),
       rejectionReason: data['rejectionReason'] as String?,
+      precheckStatus: _precheckStatus(data['precheckStatus']),
+      precheckReason: data['precheckReason'] as String?,
+      ocrFields: _ocrFields(data['ocrFields']),
     );
   }
 }

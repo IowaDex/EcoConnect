@@ -28,16 +28,12 @@ class ManualRouteMap extends StatefulWidget {
     required this.groups,
     this.height = 168,
     this.interactive = false,
-    this.tileProvider,
     this.planner,
   });
 
   final List<ManualRouteGroup> groups;
   final double height;
   final bool interactive;
-
-  /// Overridable so widget tests render without reaching the tile server.
-  final TileProvider? tileProvider;
 
   /// Overridable so tests never reach the routing server.
   final StreetRoutePlanner? planner;
@@ -103,12 +99,12 @@ class _ManualRouteMapState extends State<ManualRouteMap> {
       final key = _key(i, group);
       if (_routes.containsKey(key)) continue;
       pending.add(
-        planner
-            .route([for (final area in group.areas) area.center])
-            .then((route) {
-              if (!mounted) return;
-              setState(() => _routes[key] = route);
-            }),
+        planner.route([for (final area in group.areas) area.center]).then((
+          route,
+        ) {
+          if (!mounted) return;
+          setState(() => _routes[key] = route);
+        }),
       );
     }
     if (pending.isEmpty) return;
@@ -207,8 +203,7 @@ class _ManualRouteMapState extends State<ManualRouteMap> {
                 onMapReady: () => _mapReady = true,
               ),
               children: [
-                BatasanHills.tiles(tileProvider: widget.tileProvider),
-                BatasanHills.boundaryLayer(),
+                BatasanHills.vectorLayer(),
                 PolylineLayer(polylines: polylines),
                 MarkerLayer(
                   markers: [
@@ -218,10 +213,7 @@ class _ManualRouteMapState extends State<ManualRouteMap> {
                           point: group.areas[i].center,
                           width: 24,
                           height: 24,
-                          child: _AreaBadge(
-                            number: i + 1,
-                            color: group.color,
-                          ),
+                          child: _AreaBadge(number: i + 1, color: group.color),
                         ),
                   ],
                 ),

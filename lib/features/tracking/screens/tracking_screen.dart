@@ -34,7 +34,6 @@ class _TrackingScreenState extends State<TrackingScreen> {
   StreamSubscription<RoutePlan?>? _planSub;
   RoutePlan? _plan;
   String? _planId;
-  bool _centeredOnUser = false;
 
   @override
   void initState() {
@@ -85,14 +84,6 @@ class _TrackingScreenState extends State<TrackingScreen> {
         false;
     final resident = _residentPoint(location);
 
-    // Recentre the map the first time a real GPS fix arrives.
-    if (location.hasLocation && !_centeredOnUser) {
-      _centeredOnUser = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _mapController.move(resident, 16);
-      });
-    }
-
     return StreamBuilder<CollectionRoute?>(
       stream: _routeStream,
       builder: (context, snapshot) {
@@ -112,10 +103,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
               Positioned.fill(
                 child: FlutterMap(
                   mapController: _mapController,
-                  options: BatasanHills.options(center: truckPoint ?? resident),
+                  options: BatasanHills.options(
+                    center: BatasanHills.center,
+                    fit: BatasanHills.bounds,
+                    fitPadding: const EdgeInsets.fromLTRB(16, 56, 16, 150),
+                  ),
                   children: [
-                    BatasanHills.tiles(),
-                    BatasanHills.boundaryLayer(),
+                    BatasanHills.vectorLayer(),
                     // The planned path, so residents know the streets the
                     // truck will take before it arrives.
                     if (stopPoints.length > 1)

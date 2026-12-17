@@ -1,9 +1,95 @@
 import 'package:eco_connect/app.dart';
 import 'package:eco_connect/features/auth/models/user.dart';
+import 'package:eco_connect/features/auth/platform_role_policy.dart';
 import 'package:eco_connect/features/driver/models/truck_crew_role.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('all roles are available on mobile and web', () {
+    expect(PlatformRolePolicy.allows(AppPlatform.mobile), isTrue);
+    expect(PlatformRolePolicy.allows(AppPlatform.web), isTrue);
+    expect(PlatformRolePolicy.allows(AppPlatform.unsupported), isFalse);
+  });
+
+  test('native desktop targets are not treated as mobile', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    expect(PlatformRolePolicy.currentPlatform, AppPlatform.unsupported);
+  });
+
+  test('every role can open its dashboard on mobile and web', () {
+    const homeRoutes = {
+      UserRole.user: '/user',
+      UserRole.driver: '/driver',
+      UserRole.admin: '/admin-dashboard',
+      UserRole.iswim: '/iswim',
+      UserRole.cityHall: '/cityhall',
+      UserRole.districtOfficer: '/district-officer',
+      UserRole.auditor: '/audit-log',
+    };
+
+    for (final entry in homeRoutes.entries) {
+      for (final platform in [AppPlatform.mobile, AppPlatform.web]) {
+        expect(
+          authRedirect(
+            initialized: true,
+            role: entry.key,
+            location: entry.value,
+            platform: platform,
+          ),
+          isNull,
+          reason: '${entry.key} at ${entry.value} on $platform',
+        );
+      }
+
+      expect(
+        authRedirect(
+          initialized: true,
+          role: entry.key,
+          location: entry.value,
+          platform: AppPlatform.unsupported,
+        ),
+        '/platform-unavailable',
+        reason: '${entry.key} on native desktop',
+      );
+    }
+  });
+
+  test(
+    'platform-unavailable entry preserves signed-out and supported flows',
+    () {
+      expect(
+        authRedirect(
+          initialized: true,
+          role: null,
+          location: '/platform-unavailable',
+          platform: AppPlatform.web,
+        ),
+        '/login',
+      );
+      expect(
+        authRedirect(
+          initialized: true,
+          role: UserRole.cityHall,
+          location: '/platform-unavailable',
+          platform: AppPlatform.web,
+        ),
+        '/cityhall',
+      );
+      expect(
+        authRedirect(
+          initialized: true,
+          role: UserRole.user,
+          location: '/platform-unavailable',
+          platform: AppPlatform.web,
+        ),
+        '/user',
+      );
+    },
+  );
+
   test('waits on the splash while the session is being restored', () {
     expect(
       authRedirect(initialized: false, role: null, location: '/splash'),
@@ -141,6 +227,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/routes',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -299,6 +386,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/incidents',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -307,6 +395,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/fleet',
+        platform: AppPlatform.web,
       ),
       '/cityhall',
     );
@@ -316,6 +405,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/accounts',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -324,6 +414,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/accounts',
+        platform: AppPlatform.web,
       ),
       '/cityhall',
     );
@@ -508,6 +599,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/fleet',
+        platform: AppPlatform.web,
       ),
       '/cityhall',
     );
@@ -516,12 +608,18 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/incidents',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
     // Iswim provisions its own colleagues and the crew logins.
     expect(
-      authRedirect(initialized: true, role: UserRole.iswim, location: '/fleet'),
+      authRedirect(
+        initialized: true,
+        role: UserRole.iswim,
+        location: '/fleet',
+        platform: AppPlatform.web,
+      ),
       isNull,
     );
     expect(
@@ -529,6 +627,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/accounts',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -539,6 +638,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/accounts',
+        platform: AppPlatform.web,
       ),
       '/cityhall',
     );
@@ -576,6 +676,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/memos/cityHall',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -584,6 +685,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/memo/m1',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -592,6 +694,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/memo/m1/edit',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -600,6 +703,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/memos/new',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -608,6 +712,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/memos/iswim',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -616,6 +721,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/memos/new',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -633,6 +739,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/cityhall/signatures',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -641,6 +748,7 @@ void main() {
         initialized: true,
         role: UserRole.iswim,
         location: '/cityhall/signatures',
+        platform: AppPlatform.web,
       ),
       '/iswim',
     );
@@ -677,6 +785,7 @@ void main() {
         initialized: true,
         role: UserRole.auditor,
         location: '/splash',
+        platform: AppPlatform.web,
       ),
       '/audit-log',
     );
@@ -685,6 +794,7 @@ void main() {
         initialized: true,
         role: UserRole.auditor,
         location: '/audit-log',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -693,6 +803,7 @@ void main() {
         initialized: true,
         role: UserRole.auditor,
         location: '/accounts',
+        platform: AppPlatform.web,
       ),
       '/audit-log',
     );
@@ -701,6 +812,7 @@ void main() {
         initialized: true,
         role: UserRole.auditor,
         location: '/admin-dashboard',
+        platform: AppPlatform.web,
       ),
       '/audit-log',
     );
@@ -717,6 +829,7 @@ void main() {
         initialized: true,
         role: UserRole.cityHall,
         location: '/audit-log',
+        platform: AppPlatform.web,
       ),
       isNull,
     );
@@ -724,35 +837,175 @@ void main() {
 
   test('SOS is DSQC, District Officer and barangay only', () {
     // DSQC files and monitors every SOS.
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos/new'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos/sos-1'), isNull);
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos/new',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos/sos-1',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
     // The officer opens the incident, but never files one.
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos/sos-1'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos/new'), '/district-officer');
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos',
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos/sos-1',
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos/new',
+      ),
+      '/district-officer',
+    );
     // The barangay keeps its copy of the incident.
-    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/sos/sos-1'), isNull);
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.admin,
+        location: '/sos/sos-1',
+      ),
+      isNull,
+    );
     // Residents, drivers and Iswim never enter the SOS board.
-    expect(authRedirect(initialized: true, role: UserRole.user, location: '/sos'), '/user');
-    expect(authRedirect(initialized: true, role: UserRole.driver, location: '/sos/sos-1'), '/driver');
-    expect(authRedirect(initialized: true, role: UserRole.iswim, location: '/sos'), '/iswim');
+    expect(
+      authRedirect(initialized: true, role: UserRole.user, location: '/sos'),
+      '/user',
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.driver,
+        location: '/sos/sos-1',
+      ),
+      '/driver',
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.iswim,
+        location: '/sos',
+        platform: AppPlatform.web,
+      ),
+      '/iswim',
+    );
   });
 
   test('SOS is DSQC, District Officer and barangay only', () {
     // DSQC files and monitors every SOS.
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos/new'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/sos/sos-1'), isNull);
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos/new',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.cityHall,
+        location: '/sos/sos-1',
+        platform: AppPlatform.web,
+      ),
+      isNull,
+    );
     // The officer opens the incident, but never files one.
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos/sos-1'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.districtOfficer, location: '/sos/new'), '/district-officer');
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos',
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos/sos-1',
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.districtOfficer,
+        location: '/sos/new',
+      ),
+      '/district-officer',
+    );
     // The barangay keeps its copy of the incident.
-    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/sos/sos-1'), isNull);
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.admin,
+        location: '/sos/sos-1',
+      ),
+      isNull,
+    );
     // Residents, drivers and Iswim never enter the SOS board.
-    expect(authRedirect(initialized: true, role: UserRole.user, location: '/sos'), '/user');
-    expect(authRedirect(initialized: true, role: UserRole.driver, location: '/sos/sos-1'), '/driver');
-    expect(authRedirect(initialized: true, role: UserRole.iswim, location: '/sos'), '/iswim');
+    expect(
+      authRedirect(initialized: true, role: UserRole.user, location: '/sos'),
+      '/user',
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.driver,
+        location: '/sos/sos-1',
+      ),
+      '/driver',
+    );
+    expect(
+      authRedirect(
+        initialized: true,
+        role: UserRole.iswim,
+        location: '/sos',
+        platform: AppPlatform.web,
+      ),
+      '/iswim',
+    );
   });
 }

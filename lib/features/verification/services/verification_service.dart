@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_payload.dart';
 import '../models/verification_request.dart';
+import '../models/id_verification_result.dart';
 import '../../auth/models/account_type.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/services/notification_service.dart';
@@ -41,12 +43,19 @@ class VerificationService {
   }
 
   Stream<VerificationRequest?> watchMine(String userId) {
-    return _col.where('userId', isEqualTo: userId).snapshots().map((snap) {
-      if (snap.docs.isEmpty) return null;
-      return VerificationRequest.fromDoc(
-        snap.docs.first.id,
-        snap.docs.first.data(),
-      );
+    // ID images live in the admin-only verification request document. A
+    // resident reads their own profile for the non-sensitive status instead.
+    return _db.collection('users').doc(userId).snapshots().map((snap) {
+      final data = snap.data();
+      if (data == null) return null;
+      return VerificationRequest.fromDoc(userId, {
+        'userId': userId,
+        'name': data['name'],
+        'email': data['email'],
+        'accountType': data['accountType'],
+        'status': data['verificationStatus'],
+        'rejectionReason': data['rejectionReason'],
+      });
     });
   }
 
@@ -61,6 +70,8 @@ class VerificationService {
     required String? phone,
     required String? barangay,
     required UploadPayload document,
+    required Map<String, String> ocrFields,
+    required String consentVersion,
   }) async {
     final ref = _col.doc(userId);
     final payload = <String, dynamic>{
@@ -72,8 +83,15 @@ class VerificationService {
       'accountType': AccountType.resident.name,
       'document': document.toMap(),
       'status': VerificationStatus.pending.name,
+      ...buildSubmissionMetadata(
+        ocrFields: ocrFields,
+        consentVersion: consentVersion,
+      ),
       'rejectionReason': null,
       'submittedAt': FieldValue.serverTimestamp(),
+      'reviewedBy': FieldValue.delete(),
+      'reviewedAt': FieldValue.delete(),
+      'retentionDeleteAt': FieldValue.delete(),
     };
 
     // One write, merged onto whatever the desk already read: a resubmission
@@ -125,6 +143,37 @@ class VerificationService {
     }
   }
 
+  @visibleForTesting
+  static Map<String, dynamic> buildSubmissionMetadata({
+    required Map<String, String> ocrFields,
+    required String consentVersion,
+  }) {
+    const allowedOcrFields = {'name', 'birthdate', 'address'};
+    final reviewedFields = <String, String>{
+      for (final entry in ocrFields.entries)
+        if (allowedOcrFields.contains(entry.key) &&
+            entry.value.trim().isNotEmpty)
+          entry.key: entry.value.trim(),
+    };
+    return {
+      'precheckStatus': IdVerificationStatus.needsManualReview.name,
+      'ocrFields': reviewedFields,
+      'consentVersion': consentVersion,
+      'consentAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Future<void> setPrecheckStatus({
+    required String userId,
+    required IdVerificationStatus status,
+    String? reason,
+  }) async {
+    await _col.doc(userId).update({
+      'precheckStatus': status.name,
+      'precheckReason': reason,
+    });
+  }
+
   Future<void> approve({
     required VerificationRequest request,
     required String reviewerId,
@@ -135,6 +184,7 @@ class VerificationService {
       'status': VerificationStatus.verified.name,
       'reviewedBy': reviewerName,
       'reviewedAt': FieldValue.serverTimestamp(),
+      'retentionDeleteAt': _retentionDeadline(),
       'rejectionReason': null,
     });
     batch.update(_db.collection('users').doc(request.userId), {
@@ -167,6 +217,7 @@ class VerificationService {
       'status': VerificationStatus.rejected.name,
       'reviewedBy': reviewerName,
       'reviewedAt': FieldValue.serverTimestamp(),
+      'retentionDeleteAt': _retentionDeadline(),
       'rejectionReason': reason.trim(),
     });
     batch.update(_db.collection('users').doc(request.userId), {
@@ -246,6 +297,7 @@ class VerificationService {
         'status': status.name,
         'reviewedBy': reviewerName,
         'reviewedAt': FieldValue.serverTimestamp(),
+        'retentionDeleteAt': _retentionDeadline(),
         'rejectionReason': rejected ? reason : null,
       });
     }
@@ -275,4 +327,7 @@ class VerificationService {
       type: AppNotificationType.verification,
     );
   }
+
+  Timestamp _retentionDeadline() =>
+      Timestamp.fromDate(DateTime.now().toUtc().add(const Duration(days: 30)));
 }

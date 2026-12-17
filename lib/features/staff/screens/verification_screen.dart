@@ -17,10 +17,24 @@ import '../../auth/models/account_type.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../dashboard/widgets/role_hero.dart';
 import '../../notifications/widgets/notification_bell.dart';
+import '../../verification/models/id_verification_result.dart';
 import '../../verification/models/verification_request.dart';
 import '../../verification/services/verification_service.dart';
 import '../widgets/remove_resident.dart';
 import '../widgets/resident_review_sheet.dart';
+
+const _idRejectionReasons = [
+  'Image is not a supported government or official ID',
+  'ID photo is unreadable or cropped',
+  'ID front is missing or multiple IDs are visible',
+  'Address is not in Batasan Hills',
+  'Name on the ID does not match the registration',
+  'ID is expired or unsupported',
+  'ID appears altered or does not match the document',
+  'Possible duplicate account or ID',
+];
+
+const _barangayHelpAdvice = 'For help, please visit Barangay Batasan Hills.';
 
 /// Resident validation desk: the barangay checks residents only. Drivers,
 /// guides and staff are created by Iswim and City Hall, and there are no
@@ -85,6 +99,12 @@ String? _waitingLabel(DateTime? createdAt) {
   if (elapsed.inHours < 24) return '${elapsed.inHours}h';
   return '${elapsed.inDays}d';
 }
+
+String _precheckLabel(IdVerificationStatus? status) => switch (status) {
+  IdVerificationStatus.verified => 'Local text pre-screen pass · not approval',
+  IdVerificationStatus.needsManualReview || null => 'Needs manual review',
+  IdVerificationStatus.rejected => 'Pre-screen flagged · staff review',
+};
 
 DateTime? _createdAt(Map<String, dynamic> user) {
   final raw = user['createdAt'];
@@ -216,19 +236,35 @@ class _ResidentsTabState extends State<_ResidentsTab> {
         ((user['registrationStatus'] as String?) ?? 'accepted') == 'pending';
     String? reason;
     if (status == VerificationStatus.rejected) {
-      final controller = TextEditingController();
-      final ok = await showDialog<bool>(
+      final formKey = GlobalKey<FormState>();
+      String? selectedReason;
+      final selected = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Reject account?'),
-          content: TextField(
-            controller: controller,
-            minLines: 3,
-            maxLines: 4,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Reason (shown to the resident)',
-              hintText: 'Explain what needs to be corrected',
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('rejection-reason-dropdown'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason (shown to the resident)',
+                  ),
+                  items: [
+                    for (final option in _idRejectionReasons)
+                      DropdownMenuItem(value: option, child: Text(option)),
+                  ],
+                  onChanged: (value) => selectedReason = value,
+                  validator: (value) =>
+                      value == null ? 'Select a reason to continue.' : null,
+                ),
+                const SizedBox(height: 12),
+                const Text(_barangayHelpAdvice),
+              ],
             ),
           ),
           actions: [
@@ -237,24 +273,19 @@ class _ResidentsTabState extends State<_ResidentsTab> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () {
+                if (formKey.currentState?.validate() == true) {
+                  Navigator.of(ctx).pop(selectedReason);
+                }
+              },
               style: FilledButton.styleFrom(backgroundColor: AppColors.error),
               child: const Text('Reject'),
             ),
           ],
         ),
       );
-      reason = controller.text.trim();
-      controller.dispose();
-      if (ok != true) return;
-      // The review sheet already insists on a reason; the quick menu does the
-      // same so a resident never gets a rejection with no explanation.
-      if (reason.isEmpty) {
-        if (mounted) {
-          AppFeedback.error(context, 'Give the resident a reason.');
-        }
-        return;
-      }
+      if (selected == null) return;
+      reason = '$selected\n\n$_barangayHelpAdvice';
     }
     try {
       await _service.setUserVerification(
@@ -520,6 +551,20 @@ class _ResidentsTabState extends State<_ResidentsTab> {
                         label: status.label,
                         color: status.color,
                         icon: status.icon,
+                        compact: true,
+                      ),
+                      StatusBadge(
+                        label: _precheckLabel(idRequest?.precheckStatus),
+                        color:
+                            idRequest?.precheckStatus ==
+                                IdVerificationStatus.verified
+                            ? AppColors.primary
+                            : AppColors.warning,
+                        icon:
+                            idRequest?.precheckStatus ==
+                                IdVerificationStatus.verified
+                            ? Icons.text_snippet_outlined
+                            : Icons.rule_outlined,
                         compact: true,
                       ),
                       // Only the exceptions earn a second badge; a resident

@@ -1,5 +1,6 @@
 import 'package:eco_connect/app.dart';
 import 'package:eco_connect/features/auth/models/user.dart';
+import 'package:eco_connect/features/auth/platform_role_policy.dart';
 import 'package:eco_connect/features/auth/services/provisioning_service.dart';
 import 'package:eco_connect/features/driver/models/truck_crew_role.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,9 +29,17 @@ ProvisionedAccount _staff(String name, UserRole role) => ProvisionedAccount(
 void main() {
   group('/accounts is the crew desk', () {
     test('Iswim and the barangay may open it', () {
-      for (final role in [UserRole.iswim, UserRole.admin]) {
+      for (final (role, platform) in [
+        (UserRole.iswim, AppPlatform.web),
+        (UserRole.admin, AppPlatform.mobile),
+      ]) {
         expect(
-          authRedirect(initialized: true, role: role, location: '/accounts'),
+          authRedirect(
+            initialized: true,
+            role: role,
+            location: '/accounts',
+            platform: platform,
+          ),
           isNull,
           reason: '$role provisions crew logins',
         );
@@ -62,6 +71,7 @@ void main() {
           initialized: true,
           role: UserRole.cityHall,
           location: '/accounts',
+          platform: AppPlatform.web,
         ),
         '/cityhall',
       );
@@ -78,6 +88,7 @@ void main() {
           initialized: true,
           role: UserRole.auditor,
           location: '/accounts',
+          platform: AppPlatform.web,
         ),
         '/audit-log',
       );

@@ -675,20 +675,53 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Government ID submissions. Readable only by the applicant and staff.
+    // ID images and review records are readable only by admins. Residents
+    // read their non-sensitive status and rejection reason from their profile.
     match /verificationRequests/{requestId} {
-      allow read: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow read: if isAdmin();
       // Sending an ID never needs the barangay's permission: the resident
       // always makes the decision to send, the desk makes the decision to
       // approve, and the write pins the record back to 'pending'.
+      // Clients can only submit a manual-review precheck; the callable writes
+      // the local result after duplicate checking and forces duplicates to
+      // manual review.
       allow create: if isSelf(request.resource.data.userId)
         && canSendId()
         && request.resource.data.status == 'pending'
+        && request.resource.data.get('precheckStatus', 'needsManualReview')
+          == 'needsManualReview'
+        && request.resource.data.keys().hasOnly([
+          'userId', 'name', 'email', 'phone', 'barangay', 'accountType',
+          'document', 'status', 'precheckStatus', 'rejectionReason',
+          'precheckReason', 'ocrFields', 'consentVersion', 'consentAt',
+          'submittedAt'
+        ])
         // Every resident uploads an ID at sign-up; government accounts too.
         && request.resource.data.accountType in ['resident', 'government']
         && request.resource.data.document is map
         && request.resource.data.document.dataUrl is string
-        && request.resource.data.document.dataUrl.size() < 900000;
+        && request.resource.data.document.dataUrl.size() < 900000
+        && (request.resource.data.get('precheckReason', null) == null
+          || (request.resource.data.precheckReason is string
+            && request.resource.data.precheckReason.size() <= 240))
+        && (!request.resource.data.keys().hasAny(['ocrFields'])
+          || (request.resource.data.ocrFields is map
+            && request.resource.data.ocrFields.keys().hasOnly([
+              'name', 'birthdate', 'address'
+            ])
+            && (!request.resource.data.ocrFields.keys().hasAny(['name'])
+              || (request.resource.data.ocrFields.name is string
+                && request.resource.data.ocrFields.name.size() <= 160))
+            && (!request.resource.data.ocrFields.keys().hasAny(['birthdate'])
+              || (request.resource.data.ocrFields.birthdate is string
+                && request.resource.data.ocrFields.birthdate.size() <= 40))
+            && (!request.resource.data.ocrFields.keys().hasAny(['address'])
+              || (request.resource.data.ocrFields.address is string
+                && request.resource.data.ocrFields.address.size() <= 300))))
+        && request.resource.data.consentVersion is string
+        && request.resource.data.consentVersion.size() > 0
+        && request.resource.data.consentVersion.size() <= 40
+        && request.resource.data.consentAt is timestamp;
       // A resubmission goes to the record named after the resident, so nothing
       // here reads the rejected one: an ID saved by an older version of the
       // app (no owner field, a status this build never sends) can always be
@@ -697,12 +730,47 @@ service cloud.firestore {
         && canSendId()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.get('precheckStatus', 'needsManualReview')
+          == 'needsManualReview'
+        && request.resource.data.keys().hasOnly([
+          'userId', 'name', 'email', 'phone', 'barangay', 'accountType',
+          'document', 'status', 'precheckStatus', 'rejectionReason',
+          'precheckReason', 'ocrFields', 'consentVersion', 'consentAt',
+          'submittedAt'
+        ])
         // Every resident uploads an ID at sign-up; government accounts too.
         && request.resource.data.accountType in ['resident', 'government']
         && request.resource.data.document is map
         && request.resource.data.document.dataUrl is string
-        && request.resource.data.document.dataUrl.size() < 900000;
+        && request.resource.data.document.dataUrl.size() < 900000
+        && (request.resource.data.get('precheckReason', null) == null
+          || (request.resource.data.precheckReason is string
+            && request.resource.data.precheckReason.size() <= 240))
+        && (!request.resource.data.keys().hasAny(['ocrFields'])
+          || (request.resource.data.ocrFields is map
+            && request.resource.data.ocrFields.keys().hasOnly([
+              'name', 'birthdate', 'address'
+            ])
+            && (!request.resource.data.ocrFields.keys().hasAny(['name'])
+              || (request.resource.data.ocrFields.name is string
+                && request.resource.data.ocrFields.name.size() <= 160))
+            && (!request.resource.data.ocrFields.keys().hasAny(['birthdate'])
+              || (request.resource.data.ocrFields.birthdate is string
+                && request.resource.data.ocrFields.birthdate.size() <= 40))
+            && (!request.resource.data.ocrFields.keys().hasAny(['address'])
+              || (request.resource.data.ocrFields.address is string
+                && request.resource.data.ocrFields.address.size() <= 300))))
+        && request.resource.data.consentVersion is string
+        && request.resource.data.consentVersion.size() > 0
+        && request.resource.data.consentVersion.size() <= 40
+        && request.resource.data.consentAt is timestamp;
       allow update, delete: if isAdmin();
+    }
+
+    // Keyed fingerprints are managed by the trusted duplicate-check callable.
+    // Admins may remove a resident's records during account deletion.
+    match /idNumberFingerprints/{fingerprint} {
+      allow read, delete: if isAdmin();
     }
 
     // In-app notifications. Residents may notify themselves or the City Hall

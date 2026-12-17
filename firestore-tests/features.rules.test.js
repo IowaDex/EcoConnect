@@ -243,6 +243,8 @@ const verification = (userId, overrides = {}) => ({
   status: 'pending',
   accountType: 'government',
   document: {dataUrl: 'data:application/pdf;base64,AAAA'},
+  consentVersion: '1',
+  consentAt: Timestamp.now(),
   ...overrides,
 });
 
@@ -258,9 +260,9 @@ test('a government ID is submitted by its owner, as pending, within the size cap
   await assertFails(create('ugo', 'f', verification('ugo', {document: 'scan.pdf'})));
 });
 
-test('an ID document is private to its owner and staff, and only staff decide it', async () => {
+test('ID documents are admin-only and only staff decide them', async () => {
   await seed((db) => setDoc(doc(db, 'verificationRequests/v1'), verification('ugo')));
-  await assertSucceeds(getDoc(doc(as('ugo'), 'verificationRequests/v1')));
+  await assertFails(getDoc(doc(as('ugo'), 'verificationRequests/v1')));
   await assertSucceeds(getDoc(doc(as('root'), 'verificationRequests/v1')));
   await assertFails(getDoc(doc(as('alice'), 'verificationRequests/v1')));
   await assertFails(getDoc(doc(as('dan'), 'verificationRequests/v1')));

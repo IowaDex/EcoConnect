@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../models/user.dart';
 import '../models/account_type.dart';
 import '../../driver/models/truck_crew_role.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/services/notification_service.dart';
+import '../../verification/models/id_verification_result.dart';
 import 'session_service.dart';
 import '../../../core/constants/service_area.dart';
 import '../../../core/utils/app_logger.dart';
@@ -137,6 +139,10 @@ class AuthService {
     Map<String, dynamic>? profile,
     AccountType accountType = AccountType.resident,
     UploadPayload? verificationDocument,
+    IdVerificationStatus? precheckStatus,
+    String? precheckReason,
+    Map<String, String>? reviewedOcrFields,
+    String? consentVersion,
   }) async {
     // Only residents sign themselves up (crews and staff are provisioned by
     // City Hall), and every resident uploads an ID for the barangay to check.
@@ -178,7 +184,7 @@ class AuthService {
       if (profile != null) ...profile,
     });
 
-    // The ID lives in its own collection so only the owner and barangay staff
+    // The ID lives in its own collection so only authorized administrators
     // can read it. Written while the new account is still signed in.
     await _firestore.collection('verificationRequests').doc(uid).set({
       'userId': uid,
@@ -190,11 +196,44 @@ class AuthService {
       'document': verificationDocument.toMap(),
       'status': VerificationStatus.pending.name,
       'submittedAt': FieldValue.serverTimestamp(),
+      ...buildSignupVerificationMetadata(
+        precheckStatus: precheckStatus,
+        precheckReason: precheckReason,
+        reviewedOcrFields: reviewedOcrFields,
+        consentVersion: consentVersion,
+      ),
     });
 
     await credential.user?.sendEmailVerification();
     // The session is kept: the confirmation screen needs it next.
     AppLogger.info('Resident signed up; confirmation link sent');
+  }
+
+  /// Metadata attached to a signup ID request. The OCR map is allowlisted so
+  /// an ID number can never be persisted through this field.
+  @visibleForTesting
+  static Map<String, dynamic> buildSignupVerificationMetadata({
+    IdVerificationStatus? precheckStatus,
+    String? precheckReason,
+    Map<String, String>? reviewedOcrFields,
+    String? consentVersion,
+  }) {
+    const allowedOcrFields = {'name', 'birthdate', 'address'};
+    final reviewedFields = <String, String>{
+      if (reviewedOcrFields != null)
+        for (final entry in reviewedOcrFields.entries)
+          if (allowedOcrFields.contains(entry.key)) entry.key: entry.value,
+    };
+
+    return {
+      if (precheckStatus != null) 'precheckStatus': precheckStatus.name,
+      if (precheckReason != null) 'precheckReason': precheckReason,
+      if (reviewedFields.isNotEmpty) 'ocrFields': reviewedFields,
+      if (consentVersion != null) ...{
+        'consentVersion': consentVersion,
+        'consentAt': FieldValue.serverTimestamp(),
+      },
+    };
   }
 
   /// Sends the email confirmation link again.

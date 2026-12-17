@@ -228,8 +228,7 @@ class _LiveRoutesScreenState extends State<LiveRoutesScreen> {
       mapController: _map,
       options: BatasanHills.options(zoom: BatasanHills.minZoom),
       children: [
-        BatasanHills.tiles(),
-        BatasanHills.boundaryLayer(),
+        BatasanHills.vectorLayer(),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
         if (markers.isNotEmpty) MarkerLayer(markers: markers),
         const OsmAttribution(),

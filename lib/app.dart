@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/offline_gate.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/auth/platform_role_policy.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/verify_email_screen.dart';
 import 'features/auth/screens/login_screen.dart';
@@ -89,6 +90,8 @@ const _publicRoutes = {
   // A pending sign-up types its emailed code here; it is not yet a session.
   '/verify-email',
 };
+
+const _platformUnavailableRoute = '/platform-unavailable';
 
 const _sharedRoutes = {
   '/announcements',
@@ -267,6 +270,7 @@ String? authRedirect({
   required String location,
   bool restrictedResident = false,
   TruckCrewRole? crewRole,
+  AppPlatform? platform,
 }) {
   // Stay on the splash until the saved session is restored, so a
   // logged-in user never sees the login screen flash.
@@ -279,6 +283,13 @@ String? authRedirect({
     // entry hero shares /welcome's page key, so this swap does not rebuild it.
     if (location == '/splash') return '/welcome';
     return isPublic ? null : '/login';
+  }
+
+  final activePlatform = platform ?? PlatformRolePolicy.currentPlatform;
+  if (!PlatformRolePolicy.allows(activePlatform)) {
+    return location == _platformUnavailableRoute
+        ? null
+        : _platformUnavailableRoute;
   }
 
   // There is no splash screen to navigate away: the redirect sends a restored
@@ -348,11 +359,16 @@ class _EcoConnectAppState extends State<EcoConnectApp> {
           location: state.matchedLocation,
           restrictedResident: auth.currentUser?.isRestrictedResident ?? false,
           crewRole: auth.currentUser?.crewRole,
+          platform: PlatformRolePolicy.currentPlatform,
         );
       },
       routes: [
         GoRoute(path: '/splash', pageBuilder: (_, __) => _heroPage()),
         GoRoute(path: '/welcome', pageBuilder: (_, __) => _heroPage()),
+        GoRoute(
+          path: _platformUnavailableRoute,
+          builder: (_, __) => const _PlatformUnavailableScreen(),
+        ),
         GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
         GoRoute(path: '/signup', builder: (_, __) => const SignupScreen()),
         GoRoute(
@@ -671,6 +687,47 @@ class _EcoConnectAppState extends State<EcoConnectApp> {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlatformUnavailableScreen extends StatelessWidget {
+  const _PlatformUnavailableScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.devices, size: 48),
+                const SizedBox(height: 16),
+                Text(
+                  'EcoConnect is available on '
+                  '${PlatformRolePolicy.supportedPlatformLabel}.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Sign out and open EcoConnect on the supported platform '
+                  'to continue.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => context.read<AuthProvider>().logout(),
+                  child: const Text('Sign out'),
+                ),
+              ],
             ),
           ),
         ),

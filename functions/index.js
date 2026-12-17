@@ -3,17 +3,33 @@ const {FieldValue, Timestamp, getFirestore} =
   require('firebase-admin/firestore');
 const {getMessaging} = require('firebase-admin/messaging');
 const {logger} = require('firebase-functions');
+const {defineSecret} = require('firebase-functions/params');
 const {
   onDocumentWrittenWithAuthContext,
   onDocumentCreated,
 } = require('firebase-functions/v2/firestore');
+const {HttpsError, onCall} = require('firebase-functions/v2/https');
 const {
   auditableFields,
   changedFields,
   classifyChange,
 } = require('./audit_helpers');
+const {checkDuplicateId} = require('./id_number_fingerprint');
 
 initializeApp();
+
+const idNumberHmacSecret = defineSecret('ID_NUMBER_HMAC_SECRET');
+
+exports.checkDuplicateId = onCall(
+    {secrets: [idNumberHmacSecret]},
+    async (request) => checkDuplicateId({
+      request,
+      db: getFirestore(),
+      getSecret: () => idNumberHmacSecret.value(),
+      serverTimestamp: () => FieldValue.serverTimestamp(),
+      createError: (code, message) => new HttpsError(code, message),
+    }),
+);
 
 async function writeAuditEntry(event) {
   const beforeSnapshot = event.data?.before;

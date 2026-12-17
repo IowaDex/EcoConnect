@@ -117,8 +117,7 @@ class _CollectionPointsScreenState extends State<CollectionPointsScreen> {
                           zoom: BatasanHills.minZoom,
                         ),
                         children: [
-                          BatasanHills.tiles(),
-                          BatasanHills.boundaryLayer(),
+                          BatasanHills.vectorLayer(),
                           PolylineLayer(polylines: _routes(points)),
                           MarkerLayer(
                             markers: [
@@ -877,8 +876,7 @@ class _PointEditorState extends State<_PointEditor> {
                                   setState(() => _position = point),
                             ),
                             children: [
-                              BatasanHills.tiles(),
-                              BatasanHills.boundaryLayer(),
+                              BatasanHills.vectorLayer(),
                               MarkerLayer(
                                 markers: [
                                   Marker(

@@ -20,16 +20,12 @@ class RouteMapScreen extends StatefulWidget {
     required this.title,
     required this.stops,
     this.truck,
-    this.tileProvider,
     this.openSteps = false,
   });
 
   final String title;
   final List<RouteStop> stops;
   final LatLng? truck;
-
-  /// Overridable so tests can render without hitting the tile server.
-  final TileProvider? tileProvider;
 
   /// Opens the turn-by-turn sheet as soon as the route is calculated.
   final bool openSteps;
@@ -192,7 +188,6 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final all = [...points, if (widget.truck != null) widget.truck!];
     final road = _roadRoute?.polyline ?? const <LatLng>[];
     final selected = _selectedStop;
-    final bounds = _boundsFor(all);
 
     return EcoPageScaffold(
       eyebrow: 'ROUTE · MAP',
@@ -226,13 +221,12 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   child: FlutterMap(
                     mapController: _map,
                     options: BatasanHills.options(
-                      center: all.first,
-                      fit: bounds,
+                      center: BatasanHills.center,
+                      fit: BatasanHills.bounds,
                       fitPadding: const EdgeInsets.fromLTRB(56, 70, 56, 230),
                     ),
                     children: [
-                      BatasanHills.tiles(tileProvider: widget.tileProvider),
-                      BatasanHills.boundaryLayer(),
+                      BatasanHills.vectorLayer(),
                       if (road.length > 1)
                         PolylineLayer(
                           polylines: [
@@ -313,19 +307,6 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               ],
             ),
     );
-  }
-
-  /// Null when the points cannot form a box (a single stop, or identical
-  /// coordinates), which would otherwise make the camera fit fail.
-  LatLngBounds? _boundsFor(List<LatLng> all) {
-    if (all.length < 2) return null;
-    final first = all.first;
-    final spread = all.any(
-      (point) =>
-          point.latitude != first.latitude ||
-          point.longitude != first.longitude,
-    );
-    return spread ? LatLngBounds.fromPoints(all) : null;
   }
 }
 

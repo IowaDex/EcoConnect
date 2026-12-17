@@ -235,8 +235,7 @@ class _StopPickerScreenState extends State<StopPickerScreen> {
                         onTap: (_, point) => _addStop(point),
                       ),
                       children: [
-                        BatasanHills.tiles(),
-                        BatasanHills.boundaryLayer(),
+                        BatasanHills.vectorLayer(),
                         if (mapped.length > 1)
                           PolylineLayer(
                             polylines: [

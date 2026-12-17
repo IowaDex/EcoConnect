@@ -14,15 +14,11 @@ class RoutePreviewMap extends StatelessWidget {
     required this.stops,
     this.truck,
     this.height = 160,
-    this.tileProvider,
   });
 
   final List<RouteStop> stops;
   final LatLng? truck;
   final double height;
-
-  /// Overridable so tests can render without hitting the tile server.
-  final TileProvider? tileProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -60,8 +56,7 @@ class RoutePreviewMap extends StatelessWidget {
             interactive: false,
           ),
           children: [
-            BatasanHills.tiles(tileProvider: tileProvider),
-            BatasanHills.boundaryLayer(),
+            BatasanHills.vectorLayer(),
             if (points.length > 1)
               PolylineLayer(
                 polylines: [

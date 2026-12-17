@@ -2,6 +2,14 @@
 
 A comprehensive Flutter mobile application featuring user authentication, email verification, real-time GPS location tracking, and a full dashboard. Built with Firebase backend and modern Flutter practices.
 
+## Supported platforms
+
+| Platform | Roles |
+| --- | --- |
+| Mobile (Android/iOS) | All roles |
+| Web browser | All roles |
+| Native desktop | Not supported |
+
 ## 🌿 Features
 
 - **User Authentication**

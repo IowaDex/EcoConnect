@@ -1,22 +1,9 @@
-import 'dart:convert';
-
 import 'package:eco_connect/features/route/models/route_plan.dart';
 import 'package:eco_connect/features/route/widgets/route_preview_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-
-/// 1x1 transparent PNG so tiles never touch the network in tests.
-final _blankPixel = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-);
-
-class _BlankTileProvider extends TileProvider {
-  @override
-  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
-      MemoryImage(_blankPixel);
-}
 
 /// Fixtures sit inside Barangay Batasan Hills, the area every map is locked to.
 const _stops = [
@@ -26,19 +13,24 @@ const _stops = [
 ];
 
 Widget _wrap(Widget child) => MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(width: 340, height: 220, child: child),
-        ),
-      ),
-    );
+  home: Scaffold(
+    body: Center(child: SizedBox(width: 340, height: 220, child: child)),
+  ),
+);
+
+Future<void> _pumpVectorMap(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
 
 void main() {
   group('RouteStop parsing', () {
     test('reads map entries with coordinates', () {
-      final stop = RouteStop.fromDynamic(
-        {'name': 'Purok 3', 'lat': 14.6, 'lng': 120.9},
-      );
+      final stop = RouteStop.fromDynamic({
+        'name': 'Purok 3',
+        'lat': 14.6,
+        'lng': 120.9,
+      });
       expect(stop.name, 'Purok 3');
       expect(stop.hasCoordinates, isTrue);
       expect(stop.latitude, 14.6);
@@ -98,10 +90,7 @@ void main() {
       });
 
       final raw = plan.toMap()['stops'] as List;
-      final again = RoutePlan.fromDoc('p3', {
-        ...plan.toMap(),
-        'stops': raw,
-      });
+      final again = RoutePlan.fromDoc('p3', {...plan.toMap(), 'stops': raw});
 
       expect(again.stops.single.name, 'Purok 1');
       expect(again.stops.single.latitude, 14.5);
@@ -115,25 +104,31 @@ void main() {
         'windowEnd': '10:00',
       });
 
-      expect(plan.isOpenAt(DateTime(day.year, day.month, day.day, 5, 30)),
-          isTrue);
-      expect(plan.isOpenAt(DateTime(day.year, day.month, day.day, 5, 0)),
-          isFalse);
-      expect(plan.isOpenAt(DateTime(day.year, day.month, day.day, 10, 45)),
-          isTrue);
-      expect(plan.isOpenAt(DateTime(day.year, day.month, day.day, 12, 0)),
-          isFalse);
+      expect(
+        plan.isOpenAt(DateTime(day.year, day.month, day.day, 5, 30)),
+        isTrue,
+      );
+      expect(
+        plan.isOpenAt(DateTime(day.year, day.month, day.day, 5, 0)),
+        isFalse,
+      );
+      expect(
+        plan.isOpenAt(DateTime(day.year, day.month, day.day, 10, 45)),
+        isTrue,
+      );
+      expect(
+        plan.isOpenAt(DateTime(day.year, day.month, day.day, 12, 0)),
+        isFalse,
+      );
     });
   });
 
   group('RoutePreviewMap', () {
-    testWidgets('draws one numbered pin per stop plus the path', (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          RoutePreviewMap(stops: _stops, tileProvider: _BlankTileProvider()),
-        ),
-      );
-      await tester.pump();
+    testWidgets('draws one numbered pin per stop plus the path', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(const RoutePreviewMap(stops: _stops)));
+      await _pumpVectorMap(tester);
 
       expect(find.byType(FlutterMap), findsOneWidget);
       expect(find.byType(PolylineLayer), findsOneWidget);
@@ -143,33 +138,29 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     });
 
-    testWidgets('adds the truck marker when a position is supplied',
-        (tester) async {
+    testWidgets('adds the truck marker when a position is supplied', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrap(
-          RoutePreviewMap(
+          const RoutePreviewMap(
             stops: _stops,
-            truck: const LatLng(14.6840, 121.0960),
-            tileProvider: _BlankTileProvider(),
+            truck: LatLng(14.6840, 121.0960),
           ),
         ),
       );
-      await tester.pump();
+      await _pumpVectorMap(tester);
 
       expect(find.byIcon(Icons.local_shipping_rounded), findsOneWidget);
     });
 
-    testWidgets('shows an empty state when no stop has coordinates',
-        (tester) async {
+    testWidgets('shows an empty state when no stop has coordinates', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        _wrap(
-          const RoutePreviewMap(
-            stops: [RouteStop(name: 'Purok 1')],
-            tileProvider: null,
-          ),
-        ),
+        _wrap(const RoutePreviewMap(stops: [RouteStop(name: 'Purok 1')])),
       );
-      await tester.pump();
+      await _pumpVectorMap(tester);
 
       expect(find.text('No stops pinned yet'), findsOneWidget);
       expect(find.byType(FlutterMap), findsNothing);
@@ -178,14 +169,13 @@ void main() {
     testWidgets('golden: three stops and the truck', (tester) async {
       await tester.pumpWidget(
         _wrap(
-          RoutePreviewMap(
+          const RoutePreviewMap(
             stops: _stops,
-            truck: const LatLng(14.6840, 121.0960),
-            tileProvider: _BlankTileProvider(),
+            truck: LatLng(14.6840, 121.0960),
           ),
         ),
       );
-      await tester.pump();
+      await _pumpVectorMap(tester);
 
       await expectLater(
         find.byType(RoutePreviewMap),

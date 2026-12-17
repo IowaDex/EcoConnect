@@ -12,8 +12,23 @@ import '../../../core/widgets/section_header.dart';
 import '../../auth/models/account_type.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../dashboard/widgets/role_hero.dart';
+import '../../verification/models/id_verification_result.dart';
+import '../../verification/models/verification_request.dart';
 import '../../verification/services/verification_service.dart';
 import 'remove_resident.dart';
+
+const _idRejectionReasons = [
+  'Image is not a supported government or official ID',
+  'ID photo is unreadable or cropped',
+  'ID front is missing or multiple IDs are visible',
+  'Address is not in Batasan Hills',
+  'Name on the ID does not match the registration',
+  'ID is expired or unsupported',
+  'ID appears altered or does not match the document',
+  'Possible duplicate account or ID',
+];
+
+const _barangayHelpAdvice = 'For help, please visit Barangay Batasan Hills.';
 
 /// Opens the resident's details and ID. Returns true once a decision was
 /// saved, so the caller can refresh its list.
@@ -53,9 +68,9 @@ class ResidentReviewSheet extends StatefulWidget {
 }
 
 class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
-  late final Future<String?> _idDataUrl = widget.verification
-      .fetchForUser(widget.account['uid'] as String)
-      .then((request) => request?.document?.dataUrl);
+  late final Future<VerificationRequest?> _verificationRequest = widget
+      .verification
+      .fetchForUser(widget.account['uid'] as String);
   bool _busy = false;
 
   Map<String, dynamic> get _a => widget.account;
@@ -176,19 +191,35 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
 
   /// The reason shown to the resident at login, or null when cancelled.
   Future<String?> _askReason() async {
-    final controller = TextEditingController();
-    final ok = await showDialog<bool>(
+    final formKey = GlobalKey<FormState>();
+    String? selectedReason;
+    final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Reject this registration?'),
-        content: TextField(
-          controller: controller,
-          minLines: 2,
-          maxLines: 4,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Reason (shown to the resident)',
-            hintText: 'e.g. The ID is unreadable / not a Batasan Hills address',
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                key: const ValueKey('rejection-reason-dropdown'),
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (shown to the resident)',
+                ),
+                items: [
+                  for (final reason in _idRejectionReasons)
+                    DropdownMenuItem(value: reason, child: Text(reason)),
+                ],
+                onChanged: (value) => selectedReason = value,
+                validator: (value) =>
+                    value == null ? 'Select a reason to continue.' : null,
+              ),
+              const SizedBox(height: 12),
+              const Text(_barangayHelpAdvice),
+            ],
           ),
         ),
         actions: [
@@ -197,28 +228,19 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.of(ctx).pop(selectedReason);
+              }
+            },
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('Reject'),
           ),
         ],
       ),
     );
-    final reason = controller.text.trim();
-    controller.dispose();
-    if (ok != true) return null;
-    if (reason.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Give the resident a reason.'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-      return null;
-    }
-    return reason;
+    if (reason == null) return null;
+    return '$reason\n\n$_barangayHelpAdvice';
   }
 
   @override
@@ -256,6 +278,8 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
                       _detailsCard(address),
                       const SizedBox(height: 18),
                       const SectionLabel('VALID ID'),
+                      const SizedBox(height: 8),
+                      _precheckIndicator(),
                       const SizedBox(height: 8),
                       _idCard(),
                       const SizedBox(height: 7),
@@ -456,6 +480,87 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
     );
   }
 
+  Widget _precheckIndicator() {
+    return FutureBuilder<VerificationRequest?>(
+      future: _verificationRequest,
+      builder: (context, snapshot) {
+        final precheckStatus = snapshot.data?.precheckStatus;
+        final precheckReason = snapshot.data?.precheckReason?.trim();
+        final passed = precheckStatus == IdVerificationStatus.verified;
+        final label = switch (precheckStatus) {
+          IdVerificationStatus.verified =>
+            'Local text pre-screen passed — not staff approval',
+          IdVerificationStatus.rejected =>
+            'Pre-screen flagged — staff review required',
+          IdVerificationStatus.needsManualReview ||
+          null => 'Needs manual review',
+        };
+        return Container(
+          key: const ValueKey('precheck-indicator'),
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: (passed ? AppColors.primary : AppColors.warning).withValues(
+              alpha: 0.08,
+            ),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: (passed ? AppColors.primary : AppColors.warning)
+                  .withValues(alpha: 0.3),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    passed ? Icons.text_snippet_outlined : Icons.rule_outlined,
+                    size: 15,
+                    color: passed ? AppColors.primary : AppColors.warning,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: passed ? AppColors.primary : AppColors.warning,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'This local text check is only a pre-screen. Staff must make '
+                'the final verified or rejected decision.',
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1.4,
+                  color: AppColors.inkMuted,
+                ),
+              ),
+              if (!passed && precheckReason != null && precheckReason.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    precheckReason,
+                    style: const TextStyle(
+                      fontSize: 9,
+                      height: 1.4,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _idCard() {
     return Container(
       decoration: BoxDecoration(
@@ -505,8 +610,8 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
               ],
             ),
           ),
-          FutureBuilder<String?>(
-            future: _idDataUrl,
+          FutureBuilder<VerificationRequest?>(
+            future: _verificationRequest,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SizedBox(
@@ -517,23 +622,35 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
               if (snapshot.hasError) {
                 return _IdMessage('Could not load the ID: ${snapshot.error}');
               }
-              final dataUrl = snapshot.data;
+              final request = snapshot.data;
+              final dataUrl = request?.document?.dataUrl;
               if (dataUrl == null) {
-                return const _IdMessage('This resident did not upload an ID.');
+                return Column(
+                  children: [
+                    const _IdMessage('This resident did not upload an ID.'),
+                    _reviewedOcrFields(request?.ocrFields),
+                  ],
+                );
               }
-              return Container(
-                color: Colors.black,
-                constraints: const BoxConstraints(maxHeight: 360),
-                width: double.infinity,
-                child: InteractiveViewer(
-                  maxScale: 4,
-                  child: Image.memory(
-                    _bytes(dataUrl),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) =>
-                        const _IdMessage('The ID file could not be shown.'),
+              return Column(
+                children: [
+                  Container(
+                    color: Colors.black,
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    width: double.infinity,
+                    child: InteractiveViewer(
+                      maxScale: 4,
+                      child: Image.memory(
+                        _bytes(dataUrl),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const _IdMessage(
+                          'The ID file could not be shown.',
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  _reviewedOcrFields(request?.ocrFields),
+                ],
               );
             },
           ),
@@ -541,6 +658,42 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
       ),
     );
   }
+}
+
+Widget _reviewedOcrFields(Map<String, String>? fields) {
+  if (fields == null || fields.isEmpty) return const SizedBox.shrink();
+  const labels = {
+    'name': 'Name',
+    'birthdate': 'Birthdate',
+    'address': 'Address',
+  };
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    color: AppColors.cream,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Applicant-reviewed OCR fields · not independently verified',
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            color: AppColors.inkMuted,
+          ),
+        ),
+        const SizedBox(height: 7),
+        for (final entry in fields.entries)
+          if (labels.containsKey(entry.key)) ...[
+            Text(
+              '${labels[entry.key]}: ${entry.value}',
+              style: const TextStyle(fontSize: 10, color: AppColors.textDark),
+            ),
+            const SizedBox(height: 3),
+          ],
+      ],
+    ),
+  );
 }
 
 /// A translucent pill on the review header. The dot carries the colour so the

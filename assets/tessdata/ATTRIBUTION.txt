@@ -1,0 +1,10 @@
+English Tesseract fast trained data
+
+Source: https://github.com/tesseract-ocr/tessdata_fast
+File: eng.traineddata
+License: Apache License 2.0 (see LICENSE.txt)
+Copyright: Google Inc. and the Tesseract contributors.
+
+The web OCR plugin may fetch Tesseract runtime code from jsDelivr. The
+trained data is bundled with this app, and resident image bytes are processed
+locally in the browser; this app does not send ID images to an OCR service.

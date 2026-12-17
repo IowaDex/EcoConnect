@@ -15,6 +15,7 @@ class UserDataCleanup {
   static const ownerFields = {
     'notifications': 'userId',
     'verificationRequests': 'userId',
+    'idNumberFingerprints': 'uid',
     'wasteSubmissions': 'userId',
     'collectionRequests': 'requesterId',
   };

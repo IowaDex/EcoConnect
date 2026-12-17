@@ -54,6 +54,9 @@ dependencies:
   vibration: ^3.2.1
   share_plus: ^13.3.1
   path_provider: ^2.1.6
+  camera: ^0.12.2
+  tesseract_ocr: ^0.6.0
+  cloud_functions: ^7.0.0
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +73,9 @@ flutter:
     - .env
     - assets/images/
     - assets/audio/
+    - assets/batasan_hills_basemap.geojson
+    - assets/tessdata_config.json
+    - assets/tessdata/eng.traineddata
 
 flutter_launcher_icons:
   image_path: assets/icon/app_icon.png
