@@ -21,31 +21,40 @@ import '../../../core/widgets/status_badge.dart';
 import '../../announcements/models/announcement.dart';
 import '../../announcements/services/announcement_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../complaints/models/complaint.dart';
+import '../../complaints/services/complaint_service.dart';
+import '../../complaints/widgets/complaint_detail_sheet.dart';
 import '../../events/models/community_event.dart';
 import '../../events/services/event_service.dart';
 import '../../user/widgets/profile_sheet.dart';
 import '../models/community_post.dart';
 import '../services/community_post_service.dart';
 
-enum CommunitySection { announcements, events, posts }
+/// The four desks of the feed. Announcements and Events stay apart on purpose:
+/// an official notice is not an invitation, and a resident looking for a
+/// program to join should not have to scroll past a memo to find it.
+enum CommunitySection { announcements, events, posts, complaints }
 
 extension on CommunitySection {
   String get label => switch (this) {
     CommunitySection.announcements => 'Announcements',
     CommunitySection.events => 'Events',
     CommunitySection.posts => 'Posts',
+    CommunitySection.complaints => 'Complaints',
   };
 
   IconData get icon => switch (this) {
     CommunitySection.announcements => Icons.campaign_outlined,
     CommunitySection.events => Icons.event_outlined,
     CommunitySection.posts => Icons.forum_outlined,
+    CommunitySection.complaints => Icons.report_outlined,
   };
 }
 
-/// Barangay feed with three sections: official announcements, community
-/// events and resident posts. Everything streams from Firestore, so a post
-/// made on another phone appears here without refreshing.
+/// Barangay feed with four sections: official announcements, community
+/// events, resident posts and the resident's own complaints. Everything
+/// streams from Firestore, so a post made on another phone appears here
+/// without refreshing.
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key});
 
@@ -59,9 +68,23 @@ class _CommunityScreenState extends State<CommunityScreen> {
   final _announcements = AnnouncementService();
   final _events = EventService();
   final _posts = CommunityPostService();
+  final _complaints = ComplaintService();
 
   @override
   Widget build(BuildContext context) {
+    final role = context.watch<AuthProvider?>()?.currentUser?.role;
+    // Complaints are the resident's own thread. The desks answer them from
+    // their own queue, so the tab would only ever be empty there.
+    final sections = <CommunitySection>[
+      CommunitySection.announcements,
+      CommunitySection.events,
+      CommunitySection.posts,
+      if (role == null || role == UserRole.user) CommunitySection.complaints,
+    ];
+    // A role change can drop the tab that is currently open; fall back to the
+    // first one instead of rendering a section that is no longer offered.
+    final section = sections.contains(_section) ? _section : sections.first;
+
     return Scaffold(
       backgroundColor: AppColors.creamBright,
       body: SafeArea(
@@ -80,11 +103,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
               subtitle: 'Announcements, events and updates from your barangay.',
             ),
             _SectionTabs(
-              selected: _section,
-              onSelect: (section) => setState(() => _section = section),
+              sections: sections,
+              selected: section,
+              onSelect: (next) => setState(() => _section = next),
             ),
             const SizedBox(height: 12),
-            Expanded(child: _body()),
+            Expanded(child: _body(section)),
           ],
         ),
       ),
@@ -107,14 +131,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  Widget _body() {
-    switch (_section) {
+  Widget _body(CommunitySection section) {
+    switch (section) {
       case CommunitySection.announcements:
         return _AnnouncementsTab(service: _announcements);
       case CommunitySection.events:
         return _EventsTab(service: _events);
       case CommunitySection.posts:
         return _PostsTab(service: _posts, onCompose: _openComposer);
+      case CommunitySection.complaints:
+        return _ComplaintsTab(service: _complaints);
     }
   }
 
@@ -164,71 +190,263 @@ class _HeaderAction extends StatelessWidget {
 }
 
 class _SectionTabs extends StatelessWidget {
-  const _SectionTabs({required this.selected, required this.onSelect});
+  const _SectionTabs({
+    required this.sections,
+    required this.selected,
+    required this.onSelect,
+  });
 
+  final List<CommunitySection> sections;
   final CommunitySection selected;
   final ValueChanged<CommunitySection> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppColors.cream,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.sage.withValues(alpha: 0.8)),
-        ),
-        child: Row(
-          children: [
-            for (final section in CommunitySection.values)
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onSelect(section),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      color: selected == section
-                          ? AppColors.forest
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          section.icon,
-                          size: 14,
-                          color: selected == section
-                              ? AppColors.creamBright
-                              : AppColors.inkMuted,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            section.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: selected == section
-                                  ? AppColors.creamBright
-                                  : AppColors.inkMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+    // A pill strip instead of a segmented box: four sections no longer fit a
+    // phone width without truncating "Announcements", and a scrolling strip
+    // keeps every label whole.
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        itemCount: sections.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final section = sections[i];
+          final active = selected == section;
+          return GestureDetector(
+            onTap: () => onSelect(section),
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: active ? AppColors.forest : AppColors.cream,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: active
+                      ? AppColors.forest
+                      : AppColors.sage.withValues(alpha: 0.8),
                 ),
               ),
-          ],
-        ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    section.icon,
+                    size: 14,
+                    color: active ? AppColors.creamBright : AppColors.inkMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    section.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: active
+                          ? AppColors.creamBright
+                          : AppColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Complaints
+// ---------------------------------------------------------------------------
+
+/// The resident's own complaints, folded into the feed so a concern is filed
+/// and followed up in the same place the resident already reads announcements
+/// and joins events. City Hall answers here; the barangay keeps its own queue.
+class _ComplaintsTab extends StatelessWidget {
+  const _ComplaintsTab({required this.service});
+
+  final ComplaintService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().currentUser;
+    if (user == null) {
+      return const EmptyState(
+        icon: Icons.report_outlined,
+        title: 'Sign in to file a complaint',
+        message: 'Complaints are tied to your account so City Hall can reply.',
+      );
+    }
+
+    return StreamBuilder<List<Complaint>>(
+      stream: service.watchMine(user.uid),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? const <Complaint>[];
+        final open = items.where((item) => item.status.isOpen).length;
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      items.isEmpty
+                          ? 'No complaints filed yet.'
+                          : '$open open · ${items.length} total',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => context.push('/complaints/new'),
+                    icon: const Icon(Icons.add_rounded, size: 15),
+                    label: const Text(
+                      'File a complaint',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.forest,
+                      foregroundColor: AppColors.creamBright,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      minimumSize: const Size(0, 34),
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _list(context, snapshot, items)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    AsyncSnapshot<List<Complaint>> snapshot,
+    List<Complaint> items,
+  ) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const LoadingView(label: 'Loading complaints');
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            AppFeedback.describe(snapshot.error!),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.inkMuted),
+          ),
+        ),
+      );
+    }
+    if (items.isEmpty) {
+      return const EmptyState(
+        icon: Icons.report_outlined,
+        title: 'Nothing filed yet',
+        message:
+            'Missed collection, illegal dumping or a crew concern? File it here '
+            'and City Hall will answer in this tab.',
+      );
+    }
+
+    final user = context.read<AuthProvider>().currentUser;
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final complaint = items[i];
+        return EcoCard(
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => ComplaintDetailSheet(
+              complaint: complaint,
+              canRespond: false,
+              byName: user?.displayName ?? 'Resident',
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    complaint.referenceNo,
+                    style: const TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: AppColors.moss,
+                    ),
+                  ),
+                  const Spacer(),
+                  StatusBadge(
+                    label: complaint.status.label,
+                    color: complaint.status.color,
+                    compact: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              Text(
+                complaint.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.darkGreen,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    complaint.category.icon,
+                    size: 12,
+                    color: AppColors.inkMuted,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      complaint.category.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    timeAgo(complaint.createdAt),
+                    style: const TextStyle(
+                      fontSize: 9,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

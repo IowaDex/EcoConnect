@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoConnect - Process Flow, grouped</title>
+<style>
+  :root { --bg:#0f1420; --panel:rgba(18,24,38,.72); --line:#26314a; --ink:#e8eefc; --muted:#8ea0c0; }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.055) 1px, transparent 0) 0 0 / 22px 22px,
+      var(--bg);
+    color:var(--ink); font-family:"Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  header { padding:28px 30px 4px; }
+  h1 { margin:0; font-size:19px; font-weight:700; }
+  p.sub { margin:7px 0 0; color:var(--muted); font-size:12.5px; line-height:1.6; }
+  main { padding:16px 24px 24px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 16px 6px;
+            box-shadow:0 18px 40px rgba(0,0,0,.28); }
+  .diagram { display:flex; justify-content:center; overflow:auto; padding:2px 0 14px; }
+  .mermaid { min-width:0; }
+  footer { padding:0 30px 40px; color:var(--muted); font-size:12px; line-height:1.7; }
+  code { background:#1a2233; padding:1px 5px; border-radius:5px; color:#cfe0ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EcoConnect - Process Flow, grouped into 7 bands</h1>
+  <p class="sub">Seven bands, read top to bottom. <b>1</b> entry and identity &rarr; <b>2</b> not yet verified &rarr; <b>3</b> approved, back to the landing page &rarr; <b>4</b> resident landing page and its features &rarr; <b>5</b> resident input and the collection it lands in &rarr; <b>6</b> the six desks side by side &rarr; <b>7</b> back to the user. Circles are entry points, diamonds are if/else, cylinders are Firestore collections.</p>
+</header>
+<main>
+  <section>
+    <div class="diagram">
+      <pre class="mermaid">
+%% EcoConnect — FINAL, grouped layout.
+%% One chart, 7 horizontal bands. Related items sit side by side, not stacked.
+%% Legend: (( )) entry point · { } if/else · [( )] Firestore collection · → = where it lands
+flowchart TD
+
+    %% ================== BAND 1 · ENTRY AND IDENTITY ==================
+    subgraph B1["1 · ENTRY AND IDENTITY — everyone logs in"]
+        direction LR
+        START((Open the app)) --&gt; LAND[Landing page&lt;br/&gt;splash + hero panel]
+        LAND --&gt; ACC{Already have&lt;br/&gt;an account?}
+        SESSNOTE[Session exists?&lt;br/&gt;saved login = Yes] -.-&gt; ACC
+
+        ACC --&gt;|Yes| LOGIN[Log In] --&gt; SIGNIN[Auth signs&lt;br/&gt;the user in]
+        ACC --&gt;|No| SIGNUP[Sign up] --&gt; FORM[Fill the form&lt;br/&gt;Can: upload a valid ID] --&gt; AUTH[Auth creates&lt;br/&gt;the login]
+
+        AUTH --&gt; MAIL{Email&lt;br/&gt;verified?}
+        MAIL --&gt;|No| CODE[Enter the&lt;br/&gt;emailed code] --&gt; MAIL
+        MAIL --&gt;|Yes| IDQ{ID verified by&lt;br/&gt;the barangay?}
+        SIGNIN --&gt; IDQ
+    end
+
+    %% ================== BAND 2 · NOT YET VERIFIED ==================
+    subgraph B2["2 · NOT YET VERIFIED — limited access only"]
+        direction LR
+        IDQ --&gt;|No · resident| LIMITED((Unverified&lt;br/&gt;resident))
+        LIMITED --&gt; LC1[Can: track the&lt;br/&gt;garbage truck]
+        LIMITED --&gt; LC2[Can: edit&lt;br/&gt;the profile]
+        LIMITED --&gt; LC3[Can: upload&lt;br/&gt;a valid ID]
+        LC1 -.-&gt; VB
+        LC3 --&gt; RC7[(verificationRequests&lt;br/&gt;type: resident)]
+        RC7 --&gt; REVIEW[Barangay desk&lt;br/&gt;Verify ID of resident] --&gt; APPROVE{Approve&lt;br/&gt;the ID?}
+        APPROVE --&gt;|No| REJECT[Rejected&lt;br/&gt;reason is shown] --&gt; LC3
+    end
+
+    %% ================== BAND 3 · APPROVED ==================
+    subgraph B3["3 · APPROVED — back to the landing page, then role"]
+        direction LR
+        APPROVE --&gt;|Yes| USERS[(users&lt;br/&gt;verificationStatus: verified)]
+        USERS --&gt; BACKLAND[Landing page&lt;br/&gt;now signed in] --&gt; ROLE{Role on&lt;br/&gt;the account}
+        IDQ --&gt;|Yes| ROLE
+    end
+
+    %% ================== BAND 4 · RESIDENT LANDING PAGE ==================
+    subgraph B4["4 · RESIDENT LANDING PAGE — what he can and will do · /user"]
+        direction LR
+        ROLE --&gt;|resident| HOME((Resident&lt;br/&gt;landing page))
+        HOME --&gt; G1[Tracking and requests&lt;br/&gt;Can: track the garbage truck&lt;br/&gt;Can: request a pickup&lt;br/&gt;Can: report uncollected garbage]
+        HOME --&gt; G2[Community&lt;br/&gt;Can: read announcements&lt;br/&gt;Can: apply to an event&lt;br/&gt;Can: write a post&lt;br/&gt;Can: file a complaint]
+        HOME --&gt; G3[Account and schedule&lt;br/&gt;Can: view the collection schedule&lt;br/&gt;Can: verify my ID&lt;br/&gt;Can: report an incident&lt;br/&gt;Will: be notified when the truck is near]
+        HOME --&gt; G4[Waste uploads&lt;br/&gt;Can: upload pictures of waste]
+    end
+
+    %% ================== BAND 5 · RESIDENT INPUT -&gt; WHERE IT LANDS ==================
+    subgraph B5["5 · RESIDENT INPUT — where it lands, and who acts on it"]
+        direction LR
+        P1[Request pickup&lt;br/&gt;report uncollected] --&gt; RC1[(collectionRequests&lt;br/&gt;status: pending)]
+        P2[Upload waste photo] --&gt; RC2[(wasteSubmissions&lt;br/&gt;status: pending)]
+        P3[File a complaint] --&gt; RC3[(complaints&lt;br/&gt;status: pending)]
+        P4[Report an incident] --&gt; RC4[(incidents&lt;br/&gt;status: open)]
+        P5[Apply to an event] --&gt; RC5[(participants&lt;br/&gt;status: applied)]
+        P6[Write a community post] --&gt; RC6[(communityPosts)]
+        P7[Upload a valid ID] --&gt; RC7
+
+        G1 --&gt; P1
+        G1 --&gt; P4
+        G2 --&gt; P3
+        G2 --&gt; P5
+        G2 --&gt; P6
+        G3 --&gt; P7
+        G4 --&gt; P2
+    end
+
+    %% ================== BAND 6 · THE SIX DESKS ==================
+    subgraph BRG["6A · BARANGAY ADMIN · /admin-dashboard"]
+        direction TB
+        B0((Barangay&lt;br/&gt;dashboard))
+        B0 --&gt; BA[Verify ID and accounts&lt;br/&gt;verify the resident → verified&lt;br/&gt;make truck guide logins → auto-generated password]
+        B0 --&gt; BB[Requests · waste · incidents&lt;br/&gt;approve + assign a truck → assigned&lt;br/&gt;validate the uploads → validated&lt;br/&gt;resolve the incident → resolved]
+        B0 --&gt; BC[Schedule and publishing&lt;br/&gt;publish the schedule → assignment_manuals + routePlans&lt;br/&gt;publish an announcement → announcements&lt;br/&gt;publish an event → events · separate desk]
+        B0 --&gt; BD[Events and tickets&lt;br/&gt;attendance + headcount → attended&lt;br/&gt;sign the trip ticket → trip_tickets]
+    end
+
+    subgraph ISW["6B · ISWIM · /iswim"]
+        direction TB
+        I0((Iswim&lt;br/&gt;dispatch))
+        I0 --&gt; IA[Fleet&lt;br/&gt;trucks + crew → trucks]
+        I0 --&gt; IB[Dispatch&lt;br/&gt;trip ticket → trip_tickets + counters]
+        I0 --&gt; IC[Routes and delays&lt;br/&gt;route plan → routePlans&lt;br/&gt;delay report → delay_reports]
+        I0 --&gt; IE[Manuals and crew logins&lt;br/&gt;→ manuals · manual_requests · users]
+    end
+
+    subgraph CH["6C · CITY HALL DSQC · /cityhall"]
+        direction TB
+        C0((City Hall&lt;br/&gt;DSQC))
+        C0 --&gt; CA[Complaints desk&lt;br/&gt;reply + resolve — only City Hall writes&lt;br/&gt;→ complaints: responses + status]
+        C0 --&gt; CB[SOS and incidents&lt;br/&gt;file + dispatch → sos_incidents: dispatched&lt;br/&gt;oversight → incidents]
+        C0 --&gt; CC[Tickets and delays&lt;br/&gt;sign the trip ticket → trip_tickets&lt;br/&gt;forward the delay → forwarded]
+        C0 --&gt; CD[Oversight&lt;br/&gt;memos + email log → memos · email_log&lt;br/&gt;district officer accounts → users&lt;br/&gt;city hall requests → collectionRequests]
+    end
+
+    subgraph DO["6D · DISTRICT OFFICER · /district-officer"]
+        direction TB
+        O0((Officer&lt;br/&gt;alert queue))
+        O0 --&gt; OA[Alert queue&lt;br/&gt;SOS + delays → acknowledged]
+        O0 --&gt; OB[Call the barangay&lt;br/&gt;→ calls · call_logs]
+        O0 --&gt; OC[Barangay staff directory&lt;br/&gt;→ users: role admin]
+    end
+
+    subgraph CREW["6E · DRIVER AND TRUCK GUIDE · /driver"]
+        direction TB
+        V0((Driver&lt;br/&gt;dashboard))
+        V0 --&gt; VA[Pick the truck&lt;br/&gt;guide only → routes]
+        V0 --&gt; VB[Start the route&lt;br/&gt;broadcast the location → live position]
+        V0 --&gt; VC[Create the trip ticket&lt;br/&gt;sign + complete → trip_tickets]
+        V0 --&gt; VD[Mark the collection done&lt;br/&gt;→ collectionRequests: collected]
+        VB --&gt; NOTIFY[Driver notification to resident&lt;br/&gt;approaching · arrived · passed&lt;br/&gt;→ notifications]
+    end
+
+    subgraph SH["6F · SHARED BY EVERY DESK"]
+        direction TB
+        S0((Shared feed))
+        S0 --&gt; S1[announcements&lt;br/&gt;events&lt;br/&gt;notifications]
+    end
+
+    %% ================== BAND 7 · BACK TO THE USER ==================
+    subgraph B7["7 · BACK TO THE USER"]
+        direction LR
+        N1[(notifications)] --&gt; N2[[Device push&lt;br/&gt;+ in-app banner]] --&gt; N3((Resident sees&lt;br/&gt;the status))
+        N3 -.-&gt;|back to the landing page| HOME
+    end
+
+    %% ================== ROUTING AND HAND-OFFS ==================
+    ROLE --&gt;|admin · barangay| B0
+    ROLE --&gt;|iswim| I0
+    ROLE --&gt;|cityHall · DSQC| C0
+    ROLE --&gt;|districtOfficer| O0
+    ROLE --&gt;|driver · truck guide| V0
+
+    RC1 -.-&gt; B0
+    RC2 -.-&gt; B0
+    RC3 -.-&gt; C0
+    RC4 -.-&gt; B0
+    RC5 -.-&gt; B0
+    RC6 -.-&gt; S0
+    RC7 -.-&gt; B0
+
+    B0 -.-&gt; N1
+    C0 -.-&gt; N1
+    NOTIFY --&gt; N1
+    BC -.-&gt; S0
+      </pre>
+    </div>
+  </section>
+</main>
+<footer>Raw Mermaid: <code>PROCESS-FLOW.mmd</code>. Cylinders are Firestore collections; hexagons are the output path back to the user.</footer>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: true,
+    securityLevel: "loose",
+    theme: "base",
+    themeVariables: {
+      background: "#0f1420",
+      primaryColor: "#1b2233",
+      primaryTextColor: "#e8eefc",
+      primaryBorderColor: "#4a5670",
+      lineColor: "#8ea0c0",
+      secondaryColor: "#151b29",
+      tertiaryColor: "#121826",
+      fontFamily: "Segoe UI, Arial, sans-serif",
+      fontSize: "13px"
+    },
+    flowchart: { curve: "basis", padding: 14, nodeSpacing: 34, rankSpacing: 46 }
+  });
+</script>
+</body>
+</html>

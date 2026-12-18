@@ -16,6 +16,9 @@ ARG FIREBASE_PROJECT_ID=""
 ARG FIREBASE_STORAGE_BUCKET=""
 ARG FIREBASE_MESSAGING_SENDER_ID=""
 ARG FIREBASE_APP_ID=""
+# Optional: enables web push (closed-site notifications) when set to the Web
+# Push certificate from Firebase Console > Cloud Messaging.
+ARG FIREBASE_VAPID_KEY=""
 ARG ENVIRONMENT="production"
 
 # Resolve dependencies first so this layer is cached between code changes.
@@ -38,10 +41,22 @@ RUN if [ -z "$FIREBASE_API_KEY" ] || [ -z "$FIREBASE_PROJECT_ID" ]; then \
       "FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
       "FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID" \
       "FIREBASE_APP_ID=$FIREBASE_APP_ID" \
+      "FIREBASE_VAPID_KEY=$FIREBASE_VAPID_KEY" \
       "" \
       "ENVIRONMENT=$ENVIRONMENT" > .env
 
 RUN flutter build web --release
+
+# Web push: the service worker is static, so its Firebase config placeholders
+# are filled in here from the same build args that produced .env.
+RUN sed -i \
+      -e "s|__FIREBASE_API_KEY__|${FIREBASE_API_KEY}|g" \
+      -e "s|__FIREBASE_AUTH_DOMAIN__|${FIREBASE_AUTH_DOMAIN}|g" \
+      -e "s|__FIREBASE_PROJECT_ID__|${FIREBASE_PROJECT_ID}|g" \
+      -e "s|__FIREBASE_STORAGE_BUCKET__|${FIREBASE_STORAGE_BUCKET}|g" \
+      -e "s|__FIREBASE_MESSAGING_SENDER_ID__|${FIREBASE_MESSAGING_SENDER_ID}|g" \
+      -e "s|__FIREBASE_APP_ID__|${FIREBASE_APP_ID}|g" \
+      build/web/firebase-messaging-sw.js
 
 # ---------------------------------------------------------------------------
 # Stage 2 — serve the static bundle with nginx

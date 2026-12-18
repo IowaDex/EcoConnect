@@ -96,6 +96,25 @@ backed by Firestore; there is no demo data.
 - Operational alerts are written to a shared "staff" channel so residents and
   drivers never need read access to the user directory.
 
+### Push notifications while the app or site is closed
+- **How it works:** every in-app notification is a Firestore document, and the
+  `pushNotification` Cloud Function (`functions/index.js`) sends it through
+  Firebase Cloud Messaging to the device tokens stored at
+  `users/{uid}/devices/{token}`. The function runs on Google's servers, so the
+  push still arrives when the app is terminated.
+- **Deploy the function once:** `firebase deploy --only functions`.
+- **Phone:** Android/iOS receive pushes through FCM. On iOS, enable the Push
+  Notifications capability and upload an APNs key in Firebase Console.
+- **Website on a laptop/PC:** add the Web Push certificate (VAPID key) from
+  Firebase Console > Cloud Messaging to `.env` as `FIREBASE_VAPID_KEY` (and as
+  a Docker build arg). `web/firebase-messaging-sw.js` is the service worker
+  that shows pushes while the site is closed; its Firebase config placeholders
+  are filled in by the Docker build from the same `FIREBASE_*` build args.
+  The browser must stay running for a push to arrive; if it was fully quit,
+  the notification appears when the browser reopens.
+- **Windows desktop build:** `firebase_messaging` has no Windows support. Use
+  the website in Chrome/Edge (or install it as a PWA) on laptops and PCs.
+
 ## 🔐 Backend setup
 
 ### Deploy the rules
@@ -111,32 +130,15 @@ The emulator compiles the same file during CI, so a syntax error fails fast.
 
 ### Audit trail
 
-Business-record changes are captured by server-side Firestore triggers and
-written to the append-only `admin_audit` collection. The log records the actor
-UID/type, action, document path, changed field names, outcome, and event time;
-it does not copy field values. Private resident location history, driver
-coordinates/heartbeat-only updates, reads/navigation, and generated counters
-and notifications are intentionally excluded.
+The audit log has been **removed**. There is no `/audit-log` screen, no
+`Audit viewer` role, and no `admin_audit` collection: the Firestore triggers
+that wrote to it are gone, so the project no longer pays for ~29 change
+triggers per write path. `firestore.rules` denies client access to
+`admin_audit` by omission.
 
-Deploy the functions and rules together:
-
-~~~bash
-firebase deploy --only functions,firestore:rules --project ecoconnect-ecaf8
-~~~
-
-Cloud Functions deployment requires the Firebase project to use the Blaze
-billing plan. Once deployed, City Hall can create an **Audit viewer** login in
-Accounts → New account. The viewer can access the audit page but not the
-operational screens or their data. Admins and City Hall can also view the log.
-Audit entries have no automatic deletion; set an organizational retention
-policy before the collection grows substantially.
-
-Functions run after the source write commits and retry failed log writes, so
-entries may arrive with a delay. Firestore rules prevent app clients from
-changing audit entries, but this application audit trail is not an immutable
-legal evidence service: project owners with privileged Cloud access can still
-administer the project. For formal evidentiary requirements, enable and retain
-Google Cloud Data Access audit logs as well.
+If a trail is ever required again, use **Google Cloud Data Access audit logs**
+in the Google Cloud console — they are kept by the platform, not by this app,
+and cannot be tampered with from a client.
 
 ### Collections
 

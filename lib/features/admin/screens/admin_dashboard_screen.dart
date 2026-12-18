@@ -363,6 +363,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   icon: Icons.groups_2_outlined,
                                   route: '/event-participation',
                                 ),
+                                // The barangay hires the guide who rides its
+                                // trucks, so it mints that login itself.
+                                const QuickAction(
+                                  label: 'Truck guides',
+                                  icon: Icons.badge_outlined,
+                                  route: '/accounts',
+                                ),
                               ],
                             ),
                           ],

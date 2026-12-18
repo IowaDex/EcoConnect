@@ -223,8 +223,7 @@ erDiagram
 
 ## 2. Resident services, community and oversight
 
-What residents create, what the barangay publishes, and the audit trail that records
-every privileged write.
+What residents create and what the barangay publishes.
 
 ```mermaid
 erDiagram
@@ -238,7 +237,6 @@ erDiagram
     USERS ||--o{ VERIFICATION_REQUESTS : "submits"
     USERS ||--o{ EVENT_PARTICIPANTS : "joins"
     USERS ||--o{ COLLECTION_POINTS : "serves"
-    USERS ||--o{ ADMIN_AUDIT : "acts in"
 
     EVENTS ||--o{ EVENT_PARTICIPANTS : "has"
     EVENTS ||--o{ EVENT_STREETS : "tallies per street"
@@ -347,14 +345,6 @@ erDiagram
         string reviewedBy FK
     }
 
-    ADMIN_AUDIT {
-        string id PK
-        string action
-        string documentPath
-        string actorUid FK
-        string actorType
-        string outcome
-    }
 ```
 
 ---
@@ -368,7 +358,7 @@ erDiagram
 | --- | --- | --- |
 | *(doc id)* | string | Firebase Auth UID |
 | `email`, `displayName` | string | |
-| `role` | string | `user` · `driver` · `admin` · `iswim` · `cityHall` · `auditor` |
+| `role` | string | `user` · `driver` · `admin` · `iswim` · `cityHall` · `districtOfficer` |
 | `accountStatus` | string | `active` · `pending` · `declined` · `suspended` |
 | `registrationStatus` | string | resident review: `pending` → `approved` → `accepted` / `declined` |
 | `accountType` | string | `resident` · `government` |
@@ -730,18 +720,11 @@ Only staff can read the participant list; residents see the anonymous counts.
 
 ### 3.4 Governance and infrastructure
 
-#### `admin_audit/{id}` — `AuditEntry`
-| Field | Type | Notes |
-| --- | --- | --- |
-| `action` | string | create / update / delete |
-| `documentPath` | string | **polymorphic** — `trucks/{id}`, `memos/{id}`, `users/{uid}`, … |
-| `actorUid` | string? | → `users/{uid}` |
-| `actorType` | string | `user` · `admin` · `system` |
-| `changedFields` | array | field names touched |
-| `outcome` | string | `committed` · `denied` |
-| `at` | timestamp | |
-
-Written by the `audit*` Cloud Functions triggers in `functions/index.js`.
+#### ~~`admin_audit/{id}`~~ — removed
+The audit log is gone: the collection, the `/audit-log` screen, the `auditor`
+role and the `audit*` Cloud Functions triggers were all deleted. Nothing in the
+app reads or writes it. Use Google Cloud Data Access audit logs if a trail is
+required again.
 
 #### `counters/{counterId}` — human-readable sequences
 | Field | Type | Notes |
@@ -763,7 +746,7 @@ Written by the `audit*` Cloud Functions triggers in `functions/index.js`.
 
 ### 3.5 Legacy (present in Cloud Functions, unused by the app)
 `dropOffs/{id}`, `points_transactions/{id}` and `users/{uid}/points_transactions/{id}`
-are still named in the audit triggers but no current screen reads or writes them.
+have no screen that reads or writes them.
 
 ---
 
@@ -792,7 +775,6 @@ are still named in the audit triggers but no current screen reads or writes them
 | `users` | `assignmentManuals` | `driverId` | 1 : 0..N |
 | `users` | `delayReports` | `filedBy` | 1 : 0..N |
 | `users` | `collectionPoints` | `driverId` | 1 : 0..N |
-| `users` | `adminAudit` | `actorUid` | 1 : 0..N |
 | `trucks` | `trip_tickets` | `truckId` | 1 : 0..N |
 | `trucks` | `assignmentManuals` | `truckId` | 1 : 0..N |
 | `routePlans` | `routes` | `planId` | 1 : 0..1 |
@@ -806,7 +788,6 @@ are still named in the audit triggers but no current screen reads or writes them
 | `events` | `eventParticipants` | subcollection | 1 : 0..N |
 | `events` | `eventStreets` | subcollection | 1 : 0..N |
 | `delayReports` | `announcements` | `announcementId` | 1 : 0..1 |
-| `adminAudit` | *any* | `documentPath` | polymorphic |
 
 ---
 

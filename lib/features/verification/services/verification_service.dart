@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/image_payload.dart';
+import '../models/rejection_reason.dart';
 import '../models/verification_request.dart';
 import '../../auth/models/account_type.dart';
 import '../../notifications/models/app_notification.dart';
@@ -179,8 +180,9 @@ class VerificationService {
       userId: request.userId,
       title: 'Verification needs attention',
       body: reason.trim().isEmpty
-          ? 'Your government ID could not be verified. Please upload a clearer document.'
-          : reason.trim(),
+          ? 'Your government ID could not be verified. '
+                '${RejectionReason.fallbackAdvice}'
+          : RejectionReason.messageFor(reason),
       type: AppNotificationType.verification,
       data: {'verificationId': request.id},
     );
@@ -270,8 +272,9 @@ class VerificationService {
       body: approved
           ? 'Barangay staff verified your account.'
           : (reason?.trim().isNotEmpty == true
-                ? reason!.trim()
-                : 'Barangay staff could not verify your account.'),
+                ? RejectionReason.messageFor(reason)
+                : 'Barangay staff could not verify your account. '
+                      '${RejectionReason.fallbackAdvice}'),
       type: AppNotificationType.verification,
     );
   }

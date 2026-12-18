@@ -33,6 +33,8 @@ import 'features/announcements/screens/announcements_screen.dart';
 import 'features/events/screens/events_screen.dart';
 import 'features/waste/screens/waste_upload_screen.dart';
 import 'features/waste/screens/waste_history_screen.dart';
+import 'features/waste/screens/waste_guide_screen.dart';
+import 'core/models/waste_category.dart';
 import 'features/requests/models/collection_request.dart';
 import 'features/requests/screens/request_form_screen.dart';
 import 'features/requests/screens/my_requests_screen.dart';
@@ -63,6 +65,7 @@ import 'features/memos/screens/email_log_screen.dart';
 import 'features/requests/screens/wave_approval_screen.dart';
 import 'features/fleet/screens/fleet_screen.dart';
 import 'features/auth/screens/accounts_screen.dart';
+import 'features/auth/utils/home_route.dart';
 import 'features/auth/widgets/session_ended_host.dart';
 import 'features/manuals/screens/manuals_screen.dart';
 import 'features/manuals/screens/manual_detail_screen.dart';
@@ -73,7 +76,6 @@ import 'features/complaints/screens/complaint_form_screen.dart';
 import 'features/complaints/screens/my_complaints_screen.dart';
 import 'features/complaints/screens/complaint_desk_screen.dart';
 import 'features/cityhall/screens/cityhall_requests_screen.dart';
-import 'features/audit/screens/audit_log_screen.dart';
 import 'features/verification/screens/verify_identity_screen.dart';
 import 'features/calls/widgets/call_host.dart';
 import 'features/sos/screens/sos_detail_screen.dart';
@@ -109,6 +111,8 @@ const _residentRoutes = {
   '/alerts',
   '/waste-upload',
   '/waste-history',
+  // The waste guide is reference material: readable even before verification.
+  '/waste-guide',
   '/request-collection',
   '/my-requests',
   '/my-complaints',
@@ -177,11 +181,8 @@ const _cityHallRoutes = {
   '/manual-requests',
   '/assignments',
   '/schedule',
-  '/audit-log',
   ..._sharedRoutes,
 };
-
-const _auditorRoutes = {'/audit-log'};
 
 /// The District Officer's desk: the alert queue, the call log, and the routes
 /// needed to answer a delay and hand it to the barangay.
@@ -194,9 +195,13 @@ const _districtOfficerRoutes = {
   ..._sharedRoutes,
 };
 
-/// The barangay desk. Dispatch (routes) and account provisioning belong to
-/// Iswim and City Hall, so those routes are deliberately absent. The incident
-/// desk stays: the dashboard reports what is still pending there.
+/// The barangay desk. Dispatch (routes) and the Iswim logins belong to Iswim
+/// and City Hall, so those routes are deliberately absent. The incident desk
+/// stays: the dashboard reports what is still pending there.
+///
+/// The account desk is the exception: the barangay hires the truck guides, so
+/// it may mint crew logins (driver / guide) for its own fleet. It cannot mint
+/// an Iswim or City Hall login — those stay with the desks that own them.
 const _staffRoutes = {
   '/admin-dashboard',
   '/tracking',
@@ -216,27 +221,15 @@ const _staffRoutes = {
   '/memo',
   '/wave2',
   '/wave2/pass',
-  '/audit-log',
+  '/accounts',
   '/assignments',
   '/schedule',
   ..._ticketRoutes,
   ..._sharedRoutes,
 };
 
-String _homeFor(UserRole role, {TruckCrewRole? crewRole}) => switch (role) {
-  UserRole.admin => '/admin-dashboard',
-  // A driver already owns a truck, so the dashboard opens straight away.
-  // A guide has no plate of his own: he starts on the fleet list and taps the
-  // truck he is riding today. Decided here, in the redirect, so the dashboard
-  // never flashes up as a landing page for him.
-  UserRole.driver =>
-    crewRole == TruckCrewRole.guide ? '/driver-trucks' : '/driver',
-  UserRole.iswim => '/iswim',
-  UserRole.cityHall => '/cityhall',
-  UserRole.districtOfficer => '/district-officer',
-  UserRole.user => '/user',
-  UserRole.auditor => '/audit-log',
-};
+String _homeFor(UserRole role, {TruckCrewRole? crewRole}) =>
+    homeForRole(role, crewRole: crewRole);
 
 Set<String> _allowedFor(UserRole role) => switch (role) {
   UserRole.admin => _staffRoutes,
@@ -245,7 +238,6 @@ Set<String> _allowedFor(UserRole role) => switch (role) {
   UserRole.cityHall => _cityHallRoutes,
   UserRole.districtOfficer => _districtOfficerRoutes,
   UserRole.user => _residentRoutes,
-  UserRole.auditor => _auditorRoutes,
 };
 
 /// Detail screens live under a collection path (`/community-post/{id}`), so a
@@ -284,16 +276,18 @@ String? authRedirect({
     return _homeFor(role, crewRole: crewRole);
   }
 
-  // A resident whose ID is still being checked may only track the truck and
-  // manage their own account. Everything else waits for verification, even
-  // when the URL is typed by hand.
+  // A resident whose ID is still being checked may only track the truck,
+  // manage their own account and send the ID that unblocks them. The
+  // collection schedule waits for verification like everything else.
   if (restrictedResident) {
     const open = {
       '/user',
       '/tracking',
       '/verify-identity',
       '/notifications',
-      '/schedule',
+      // Reference material, not an action: a pending resident may read what
+      // the barangay collects so their first upload is right.
+      '/waste-guide',
     };
     if (!open.contains(location)) return '/user';
   }
@@ -512,7 +506,6 @@ class _EcoConnectAppState extends State<EcoConnectApp> {
           path: '/admin-dashboard',
           builder: (_, __) => const AdminDashboardScreen(),
         ),
-        GoRoute(path: '/audit-log', builder: (_, __) => const AuditLogScreen()),
         GoRoute(path: '/tracking', builder: (_, __) => const TrackingScreen()),
         GoRoute(
           path: '/live-routes',
@@ -574,6 +567,17 @@ class _EcoConnectAppState extends State<EcoConnectApp> {
         GoRoute(
           path: '/waste-history',
           builder: (_, __) => const WasteHistoryScreen(),
+        ),
+        GoRoute(
+          path: '/waste-guide',
+          builder: (_, state) {
+            final category = state.uri.queryParameters['category'];
+            return WasteGuideScreen(
+              initialCategory: category == null
+                  ? null
+                  : WasteCategoryX.fromName(category),
+            );
+          },
         ),
         GoRoute(
           path: '/request-collection',

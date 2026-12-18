@@ -13,6 +13,7 @@ import '../../auth/models/account_type.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../dashboard/widgets/role_hero.dart';
 import '../../verification/services/verification_service.dart';
+import '../../verification/widgets/rejection_reason_dialog.dart';
 import 'remove_resident.dart';
 
 /// Opens the resident's details and ID. Returns true once a decision was
@@ -108,8 +109,12 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
     if (staff == null) return;
     String? reason;
     if (!approve) {
-      reason = await _askReason();
-      if (reason == null) return;
+      final choice = await showRejectionReasonDialog(
+        context,
+        title: 'Reject this registration?',
+      );
+      if (choice == null) return;
+      reason = choice.reason;
     }
     setState(() => _busy = true);
     try {
@@ -172,53 +177,6 @@ class _ResidentReviewSheetState extends State<ResidentReviewSheet> {
         ),
       );
     }
-  }
-
-  /// The reason shown to the resident at login, or null when cancelled.
-  Future<String?> _askReason() async {
-    final controller = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reject this registration?'),
-        content: TextField(
-          controller: controller,
-          minLines: 2,
-          maxLines: 4,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Reason (shown to the resident)',
-            hintText: 'e.g. The ID is unreadable / not a Batasan Hills address',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Reject'),
-          ),
-        ],
-      ),
-    );
-    final reason = controller.text.trim();
-    controller.dispose();
-    if (ok != true) return null;
-    if (reason.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Give the resident a reason.'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-      return null;
-    }
-    return reason;
   }
 
   @override

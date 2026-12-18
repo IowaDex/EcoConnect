@@ -12,6 +12,7 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../auth/models/account_type.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../models/rejection_reason.dart';
 import '../models/verification_request.dart';
 import '../services/verification_service.dart';
 
@@ -154,16 +155,9 @@ class _VerifyIdentityScreenState extends State<VerifyIdentityScreen> {
                                   ? 'Your ID is verified. Barangay services '
                                         'that need a checked identity are open.'
                                   : rejected
-                                  ? (request?.rejectionReason
-                                                ?.trim()
-                                                .isNotEmpty ==
-                                            true
-                                        ? 'Barangay staff could not accept '
-                                              'your last ID: '
-                                              '${request!.rejectionReason}'
-                                        : 'Barangay staff could not accept '
-                                              'your last ID. Upload a clearer '
-                                              'photo.')
+                                  ? 'Barangay staff could not accept '
+                                        'your last ID. '
+                                        '${RejectionReason.messageFor(request?.rejectionReason)}'
                                   : request == null
                                   ? 'No ID is on file yet. Upload one '
                                         'so the barangay can verify you.'

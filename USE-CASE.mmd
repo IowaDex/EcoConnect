@@ -1,142 +1,126 @@
-%%{init: {"theme":"base","themeVariables":{"primaryColor":"#ffffff","primaryBorderColor":"#14201a","primaryTextColor":"#14201a","lineColor":"#14201a","fontFamily":"Segoe UI, Arial, sans-serif","fontSize":"13px"}}}%%
+%% EcoConnect — Use Case Diagram (Mermaid)
+%% draw.io safe: no classDef, no %%{init}%%
+%% Rows are kept together with invisible links (~~~) so the lanes stay side by side.
+%% 7 primary actors · 48 use cases · 5 «service» actors · 5 «include»
 flowchart LR
     RES@{ shape: person, label: "Resident" }
     DRV@{ shape: person, label: "Truck Driver" }
     GDE@{ shape: person, label: "Truck Guide" }
-    BRG@{ shape: person, label: "Barangay Staff" }
+    BRG@{ shape: person, label: "Barangay Admin" }
     ISW@{ shape: person, label: "Iswim" }
-    DSQ@{ shape: person, label: "DSQC" }
+    DSQ@{ shape: person, label: "City Hall DSQC" }
     DOF@{ shape: person, label: "District Officer" }
-    AUD@{ shape: person, label: "Auditor" }
 
     subgraph SYS["Eco-Connect System"]
-        direction TB
-        UC01([Log in])
-        UC02([Register with valid ID])
-        UC03([Track the truck])
-        UC04([Request collection])
-        UC05([Report incident])
-        UC06([Submit waste upload])
-        UC07([Post to community])
-        UC08([File a complaint])
-        UC09([View events and announcements])
-        UC10([Ask the AI assistant])
-        UC11([Accept or decline trip ticket])
-        UC12([Start the trip])
-        UC13([End route and sign ticket])
-        UC14([Select truck to assist])
-        UC15([Review resident application])
-        UC16([Create Truck Guide account])
-        UC17([Handle collection requests])
-        UC18([Validate waste])
-        UC19([Manage collection points])
-        UC20([Send memos and wave 2])
-        UC21([Post events and announcements])
-        UC22([Track event sign-ups])
-        UC23([Handle incidents])
-        UC24([Receive delay call])
-        UC25([Sign trip ticket])
-        UC26([Create route plan])
-        UC27([Issue trip ticket])
-        UC28([Create Truck Driver account])
-        UC29([File delay report])
-        UC30([Manage assignment manuals])
-        UC31([Provision accounts])
-        UC32([Create District Officer account])
-        UC33([Alert District Officer])
-        UC34([Review delay report])
-        UC35([Manage fleet registry])
-        UC36([Handle complaints and requests])
-        UC37([View email log])
-        UC38([Answer delay call])
-        UC39([Call DSQC])
-        UC40([Call barangay staff])
-        UC41([View call history])
-        UC42([View audit log])
+        direction LR
+        %% ---- Resident ----
+        UC01([Log in]) ~~~ UC02([Register with a valid ID]) ~~~ UC03([Verify my identity]) ~~~ UC04([Track the garbage truck])
+        UC05([Request a collection]) ~~~ UC06([Report uncollected garbage]) ~~~ UC07([Upload waste pictures]) ~~~ UC08([Report an incident])
+        UC09([File a complaint]) ~~~ UC10([Write a community post]) ~~~ UC11([Read announcements]) ~~~ UC12([Apply to an event])
+        UC13([View the collection schedule]) ~~~ UC14([View alerts and notifications]) ~~~ UC15([Ask the AI assistant])
+        %% ---- Truck Driver ----
+        UC16([Accept or decline a trip ticket]) ~~~ UC17([Start the trip]) ~~~ UC18([End the route and sign the ticket]) ~~~ UC19([View my routes])
+        %% ---- Truck Guide ----
+        UC20([Select the truck to assist])
+        %% ---- Barangay Admin ----
+        UC21([Review a resident ID]) ~~~ UC22([Create a truck guide account]) ~~~ UC23([Handle collection requests]) ~~~ UC24([Validate waste uploads])
+        UC25([Publish an announcement]) ~~~ UC26([Publish an event]) ~~~ UC27([Track event sign-ups])
+        UC28([Handle incidents]) ~~~ UC29([Sign the trip ticket]) ~~~ UC30([Publish the collection schedule]) ~~~ UC31([Manage collection points])
+        %% ---- Iswim ----
+        UC32([Create a route plan]) ~~~ UC33([Issue a trip ticket]) ~~~ UC34([Create a truck driver account])
+        UC35([File a delay report]) ~~~ UC36([Manage assignment manuals]) ~~~ UC37([Manage the fleet registry])
+        %% ---- City Hall DSQC ----
+        UC38([Provision accounts]) ~~~ UC39([Create a district officer account]) ~~~ UC40([Alert the district officer]) ~~~ UC41([Review a delay report])
+        UC42([Handle complaints and requests]) ~~~ UC43([View the email log]) ~~~ UC44([Send memos])
+        %% ---- District Officer ----
+        UC45([Answer a delay call]) ~~~ UC46([Call the DSQC]) ~~~ UC47([Call barangay staff]) ~~~ UC48([View call history])
     end
 
-    AUTH@{ shape: person, label: "«service»\nFirebase Auth" }
-    PUSH@{ shape: person, label: "«service»\nPush Notification" }
-    MAPS@{ shape: person, label: "«service»\nGoogle Maps" }
-    CALL@{ shape: person, label: "«service»\nVoice Call" }
-    DB@{ shape: person, label: "«service»\nFirestore" }
+    AUTH@{ shape: person, label: "«service» Firebase Auth" }
+    MAPS@{ shape: person, label: "«service» Google Maps" }
+    FIRE@{ shape: person, label: "«service» Firestore" }
+    PUSH@{ shape: person, label: "«service» Push Notification" }
+    CALL@{ shape: person, label: "«service» Voice Call" }
 
-    RES --> UC01
-    RES --> UC02
-    RES --> UC03
-    RES --> UC04
-    RES --> UC05
-    RES --> UC06
-    RES --> UC07
-    RES --> UC08
-    RES --> UC09
-    RES --> UC10
-    DRV --> UC01
-    DRV --> UC11
-    DRV --> UC12
-    DRV --> UC13
-    GDE --> UC01
-    GDE --> UC14
-    BRG --> UC01
-    BRG --> UC15
-    BRG --> UC16
-    BRG --> UC17
-    BRG --> UC18
-    BRG --> UC19
-    BRG --> UC20
-    BRG --> UC21
-    BRG --> UC22
-    BRG --> UC23
-    BRG --> UC24
-    BRG --> UC25
-    ISW --> UC01
-    ISW --> UC25
-    ISW --> UC26
-    ISW --> UC27
-    ISW --> UC28
-    ISW --> UC29
-    ISW --> UC30
-    DSQ --> UC01
-    DSQ --> UC25
-    DSQ --> UC31
-    DSQ --> UC32
-    DSQ --> UC33
-    DSQ --> UC34
-    DSQ --> UC35
-    DSQ --> UC36
-    DSQ --> UC37
-    DOF --> UC01
-    DOF --> UC38
-    DOF --> UC39
-    DOF --> UC40
-    DOF --> UC41
-    AUD --> UC01
-    AUD --> UC42
+    %% ---------- associations ----------
+    RES --- UC01
+    RES --- UC02
+    RES --- UC03
+    RES --- UC04
+    RES --- UC05
+    RES --- UC06
+    RES --- UC07
+    RES --- UC08
+    RES --- UC09
+    RES --- UC10
+    RES --- UC11
+    RES --- UC12
+    RES --- UC13
+    RES --- UC14
+    RES --- UC15
 
-    UC02 -.->|"«include»"| UC01
-    UC12 -.->|"«include»"| UC11
-    UC13 -.->|"«include»"| UC12
-    UC38 -.->|"«include»"| UC39
-    UC40 -.->|"«include»"| UC39
-    UC24 -.->|"«include»"| UC38
+    DRV --- UC16
+    DRV --- UC17
+    DRV --- UC18
+    DRV --- UC19
 
+    GDE --- UC20
+
+    BRG --- UC21
+    BRG --- UC22
+    BRG --- UC23
+    BRG --- UC24
+    BRG --- UC25
+    BRG --- UC26
+    BRG --- UC27
+    BRG --- UC28
+    BRG --- UC29
+    BRG --- UC30
+    BRG --- UC31
+
+    ISW --- UC32
+    ISW --- UC33
+    ISW --- UC34
+    ISW --- UC35
+    ISW --- UC36
+    ISW --- UC37
+
+    DSQ --- UC38
+    DSQ --- UC39
+    DSQ --- UC40
+    DSQ --- UC41
+    DSQ --- UC42
+    DSQ --- UC43
+    DSQ --- UC44
+
+    DOF --- UC45
+    DOF --- UC46
+    DOF --- UC47
+    DOF --- UC48
+
+    %% ---------- «include» ----------
+    UC02 -.->|«include»| UC01
+    UC17 -.->|«include»| UC16
+    UC18 -.->|«include»| UC17
+    UC45 -.->|«include»| UC46
+    UC47 -.->|«include»| UC46
+
+    %% ---------- «service» ----------
     UC01 --- AUTH
     UC02 --- AUTH
-    UC31 --- AUTH
-    UC33 --- PUSH
-    UC38 --- PUSH
-    UC03 --- MAPS
-    UC12 --- MAPS
-    UC13 --- MAPS
-    UC39 --- CALL
-    UC40 --- CALL
-    UC41 --- DB
-    UC15 --- DB
-    UC27 --- DB
-    UC34 --- DB
-    UC25 --- DB
+    UC38 --- AUTH
 
-    classDef uc fill:#ffffff,stroke:#14201a,stroke-width:1.2px,color:#14201a
-    classDef svc fill:#ffffff,stroke:#7b8a7f,stroke-width:1.2px,color:#14201a
-    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19,UC20,UC21,UC22,UC23,UC24,UC25,UC26,UC27,UC28,UC29,UC30,UC31,UC32,UC33,UC34,UC35,UC36,UC37,UC38,UC39,UC40,UC41,UC42 uc
-    class AUTH,PUSH,MAPS,CALL,DB svc
+    UC04 --- MAPS
+    UC17 --- MAPS
+    UC18 --- MAPS
+
+    UC04 --- FIRE
+    UC23 --- FIRE
+    UC29 --- FIRE
+
+    UC40 --- PUSH
+    UC45 --- PUSH
+    UC28 --- PUSH
+
+    UC46 --- CALL
+    UC47 --- CALL

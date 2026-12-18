@@ -1,5 +1,6 @@
 import 'package:eco_connect/app.dart';
 import 'package:eco_connect/features/auth/models/user.dart';
+import 'package:eco_connect/features/auth/utils/home_route.dart';
 import 'package:eco_connect/features/driver/models/truck_crew_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,6 +8,22 @@ void main() {
   test('waits on the splash while the session is being restored', () {
     expect(authRedirect(initialized: false, role: null, location: '/splash'), isNull);
     expect(authRedirect(initialized: false, role: null, location: '/login'), '/splash');
+  });
+
+  test('a restored session opens on its role home', () {
+    // The same table the redirect and the landing panel share, so a resumed
+    // session can never land somewhere the router would not have sent it.
+    expect(homeForRole(UserRole.user), '/user');
+    expect(homeForRole(UserRole.admin), '/admin-dashboard');
+    expect(homeForRole(UserRole.iswim), '/iswim');
+    expect(homeForRole(UserRole.cityHall), '/cityhall');
+    expect(homeForRole(UserRole.districtOfficer), '/district-officer');
+    expect(homeForRole(UserRole.driver), '/driver');
+    // A guide has no plate of his own, so he starts on the fleet list.
+    expect(
+      homeForRole(UserRole.driver, crewRole: TruckCrewRole.guide),
+      '/driver-trucks',
+    );
   });
 
   test('a restored session skips the login screen', () {
@@ -57,6 +74,7 @@ void main() {
     expect(allowed('/notifications'), isTrue);
 
     // Everything that needs a verified account bounces back to the dashboard.
+    expect(allowed('/schedule'), isFalse);
     expect(allowed('/waste-upload'), isFalse);
     expect(allowed('/request-collection'), isFalse);
     expect(allowed('/my-requests'), isFalse);
@@ -79,13 +97,14 @@ void main() {
     expect(authRedirect(initialized: true, role: UserRole.user, location: '/routes'), '/user');
   });
 
-  test('the barangay lost routes and account provisioning', () {
+  test('the barangay keeps the crew desk but not the fleet', () {
     // The incident desk is the barangay's: the dashboard links straight to it.
     expect(authRedirect(initialized: true, role: UserRole.admin, location: '/incidents'), isNull);
     // No live dispatch board either.
     expect(authRedirect(initialized: true, role: UserRole.admin, location: '/live-routes'), '/admin-dashboard');
-    // City Hall alone creates logins.
-    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/accounts'), '/admin-dashboard');
+    // The barangay hires its truck guides, so it mints their logins itself.
+    // Iswim and City Hall logins are still not its to create.
+    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/accounts'), isNull);
     // The old "Users" desk is gone from the barangay for good.
     expect(authRedirect(initialized: true, role: UserRole.admin, location: '/admin'), '/admin-dashboard');
     expect(authRedirect(initialized: true, role: UserRole.admin, location: '/pending-accounts'), '/admin-dashboard');
@@ -181,9 +200,10 @@ void main() {
     // Iswim provisions its own colleagues and the crew logins.
     expect(authRedirect(initialized: true, role: UserRole.iswim, location: '/fleet'), isNull);
     expect(authRedirect(initialized: true, role: UserRole.iswim, location: '/accounts'), isNull);
-    // The account desk is Iswim's; City Hall and the barangay have no claim.
+    // The account desk is shared by the two desks that hire the crew: Iswim
+    // owns the fleet, the barangay hires its own guides. City Hall has no claim.
     expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/accounts'), '/cityhall');
-    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/accounts'), '/admin-dashboard');
+    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/accounts'), isNull);
     // A crew member can never reach either desk.
     expect(authRedirect(initialized: true, role: UserRole.driver, location: '/accounts'), '/driver');
     expect(authRedirect(initialized: true, role: UserRole.driver, location: '/fleet'), '/driver');
@@ -207,13 +227,22 @@ void main() {
     expect(authRedirect(initialized: true, role: UserRole.driver, location: '/memo/m1'), '/driver');
   });
 
-  test('auditors are limited to the audit log', () {
-    expect(authRedirect(initialized: true, role: UserRole.auditor, location: '/splash'), '/audit-log');
-    expect(authRedirect(initialized: true, role: UserRole.auditor, location: '/audit-log'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.auditor, location: '/accounts'), '/audit-log');
-    expect(authRedirect(initialized: true, role: UserRole.auditor, location: '/admin-dashboard'), '/audit-log');
-    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/audit-log'), isNull);
-    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/audit-log'), isNull);
+  test('the audit log is gone for every desk', () {
+    // The feature was removed outright, so no role can open the old URL and
+    // the barangay's account desk no longer hides behind it.
+    for (final role in UserRole.values) {
+      expect(
+        authRedirect(initialized: true, role: role, location: '/audit-log'),
+        isNot(isNull),
+        reason: '${role.name} must not reach a removed screen',
+      );
+    }
+  });
+
+  test('the barangay may mint crew logins, but not Iswim ones', () {
+    expect(authRedirect(initialized: true, role: UserRole.admin, location: '/accounts'), isNull);
+    expect(authRedirect(initialized: true, role: UserRole.cityHall, location: '/accounts'), '/cityhall');
+    expect(authRedirect(initialized: true, role: UserRole.driver, location: '/accounts'), '/driver');
   });
 
   test('SOS is DSQC, District Officer and barangay only', () {

@@ -22,7 +22,6 @@ erDiagram
     USERS ||--o{ NOTIFICATIONS : receives
     USERS ||--o{ EVENT_PARTICIPANTS : joins
     USERS ||--o{ COLLECTION_POINTS : serves
-    USERS ||--o{ ADMIN_AUDIT : acts_in
     TRUCKS ||--o{ TRIP_TICKETS : used_on
     TRUCKS ||--o{ ASSIGNMENT_MANUALS : rostered_to
     ROUTE_PLANS ||--o| ROUTES : activated_as
@@ -445,17 +444,6 @@ erDiagram
         bool read
         map data
         timestamp createdAt
-    }
-
-    ADMIN_AUDIT {
-        string id PK
-        string action
-        string documentPath
-        string actorUid FK
-        string actorType
-        array changedFields
-        string outcome
-        timestamp at
     }
 
     COUNTERS {

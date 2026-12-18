@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +37,6 @@ class _PushNotificationHostState extends State<PushNotificationHost> {
   /// A tap on a push (from the background or from a terminated app) should
   /// land on the incident or record named in its data, not on a generic list.
   Future<void> _listenForOpenedPushes() async {
-    if (kIsWeb) return;
     try {
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null && mounted) {

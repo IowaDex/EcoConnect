@@ -16,12 +16,16 @@ import '../services/provisioning_service.dart';
 import '../utils/validators.dart';
 import '../widgets/password_strength.dart';
 
-/// Iswim's account desk — the only place a driver or guide login is made.
+/// The crew account desk, shared by the two desks that hire the crew.
 ///
-/// Nobody signs themselves up for a crew account, and no other desk can mint
-/// one: the barangay and City Hall do not create logins any more. Iswim also
-/// creates its own colleagues' accounts. A truck is never left without a
-/// driver, so a crew account must be tied to a plate before it can be saved.
+/// Iswim owns the fleet and creates driver, guide and its own colleague
+/// logins. The barangay hires the guide who rides its trucks, so it may mint
+/// driver and guide logins for the plates assigned to it — but never an Iswim
+/// or City Hall login, which stay with the desks that own them.
+///
+/// Nobody signs themselves up for a crew account, and a truck is never left
+/// without a driver, so a crew account must be tied to a plate before it can
+/// be saved.
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key});
 
@@ -45,19 +49,24 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final me = context.watch<AuthProvider>().currentUser;
-    // Iswim is the only role that may create a login.
-    final canManage = me?.role == UserRole.iswim;
+    // Iswim owns the fleet and mints its own colleagues; the barangay hires
+    // the crew, so it may create the truck guide and driver logins for its own
+    // trucks. Neither desk can mint a City Hall login.
+    final isBarangay = me?.role == UserRole.admin;
+    final canManage = me?.role == UserRole.iswim || isBarangay;
 
     return EcoPageScaffold(
-      eyebrow: 'ISWIM · ACCOUNTS',
+      eyebrow: isBarangay ? 'BARANGAY · ACCOUNTS' : 'ISWIM · ACCOUNTS',
       title: 'Accounts',
-      subtitle:
-          'Driver and guide logins are created here; nobody else can provision '
-          'them.',
-      onBack: () => ecoBack(context, '/iswim'),
+      subtitle: isBarangay
+          ? 'Create the truck guide and driver logins for your barangay fleet. '
+                'Iswim logins are minted by Iswim.'
+          : 'Driver and guide logins are created here; nobody else can '
+                'provision them.',
+      onBack: () => ecoBack(context, isBarangay ? '/admin-dashboard' : '/iswim'),
       fab: canManage
           ? FloatingActionButton.extended(
-              onPressed: () => _openForm(context, true),
+              onPressed: () => _openForm(context, !isBarangay),
               backgroundColor: AppColors.forest,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
@@ -399,7 +408,6 @@ class _AccountTile extends StatelessWidget {
     UserRole.admin => Icons.shield_outlined,
     UserRole.driver => Icons.local_shipping_rounded,
     UserRole.user => Icons.person_outline_rounded,
-    UserRole.auditor => Icons.fact_check_outlined,
     UserRole.districtOfficer => Icons.support_agent_rounded,
   };
 }

@@ -1,0 +1,161 @@
+%% EcoConnect — FINAL. Every item keeps its own shape; nothing merged into one box.
+%% Each desk box holds its own column of separate shapes, so the six desks sit side by side.
+%% Legend: (( )) entry · { } if/else · [( )] Firestore collection · → where it lands
+flowchart TD
+
+    subgraph BND1["1 · ENTRY AND IDENTITY — everyone logs in"]
+        START((Open the app)) --> LAND[Landing page<br/>splash + hero panel]
+        LAND --> ACC{Already have<br/>an account?}
+        SESSNOTE[Session exists?<br/>saved login = Yes] -.-> ACC
+        ACC -->|Yes| LOGIN[Log In] --> SIGNIN[Auth signs<br/>the user in]
+        ACC -->|No| SIGNUP[Sign up] --> FORM[Fill the form<br/>upload a valid ID] --> AUTH[Auth creates<br/>the login]
+        AUTH --> MAIL{Email<br/>verified?}
+        MAIL -->|No| CODE[Enter the<br/>emailed code] --> MAIL
+        MAIL -->|Yes| IDQ{ID verified by<br/>the barangay?}
+        SIGNIN --> IDQ
+    end
+
+    subgraph BND2["2 · NOT YET VERIFIED — limited access only"]
+        IDQ -->|No · resident| LIMITED((Unverified<br/>resident))
+        LIMITED --> LC1[Can: track<br/>the garbage truck] ~~~ LC2[Can: edit<br/>the profile] ~~~ LC3[Can: upload<br/>a valid ID]
+        LIMITED --> LC2
+        LIMITED --> LC3
+        LC1 -.-> V2
+        LC3 --> RC7[(verificationRequests<br/>type: resident)]
+        RC7 --> REVIEW[Barangay desk<br/>Verify ID of resident] --> APPROVE{Approve<br/>the ID?}
+        APPROVE -->|No| REJECT[Rejected<br/>reason is shown] --> LC3
+    end
+
+    subgraph BND3["3 · APPROVED — back to the landing page, then role"]
+        APPROVE -->|Yes| USERS[(users<br/>verificationStatus: verified)]
+        USERS --> BACKLAND[Landing page<br/>now signed in] --> ROLE{Role on<br/>the account}
+        IDQ -->|Yes| ROLE
+    end
+
+    subgraph BND4["4 · RESIDENT LANDING PAGE — what he can and will do · /user"]
+        ROLE -->|resident| HOME((Resident<br/>landing page))
+        HOME --> F1[Can: track<br/>the garbage truck]
+        HOME --> F2[Can: upload<br/>pictures of waste]
+        HOME --> F3[Can: request<br/>a pickup]
+        HOME --> F4[Can: report<br/>uncollected garbage]
+        HOME --> F5[Can: file<br/>a complaint]
+        HOME --> F6[Can: apply<br/>to an event]
+        HOME --> F7[Can: read<br/>announcements]
+        HOME --> F8[Can: view<br/>the schedule]
+        HOME --> F9[Can: verify<br/>my ID]
+        HOME --> F10[Will: be notified<br/>when the truck is near]
+        HOME --> F11[Can: report<br/>an incident]
+        HOME --> F12[Can: write<br/>a community post]
+    end
+
+    subgraph BND5["5 · RESIDENT INPUT — where it lands"]
+        P1[Request pickup] --> RC1[(collectionRequests<br/>status: pending)]
+        P2[Upload waste photo] --> RC2[(wasteSubmissions<br/>status: pending)]
+        P3[File a complaint] --> RC3[(complaints<br/>status: pending)]
+        P4[Report an incident] --> RC4[(incidents<br/>status: open)]
+        P5[Apply to an event] --> RC5[(participants<br/>status: applied)]
+        P6[Write a community post] --> RC6[(communityPosts)]
+        P7[Upload a valid ID] --> RC7
+        F1 -.-> V2
+        F2 --> P2
+        F3 --> P1
+        F4 --> P1
+        F5 --> P3
+        F6 --> P5
+        F9 --> P7
+        F10 -.-> V5
+        F11 --> P4
+        F12 --> P6
+    end
+
+    subgraph BRG["6A · BARANGAY ADMIN · /admin-dashboard"]
+        B0((Barangay<br/>dashboard))
+        B0 --> B1[Verify ID of resident<br/>→ verified] ~~~ B2[Create a truck guide account<br/>→ auto-generated password] ~~~ B3[Handle collection requests<br/>→ assigned] ~~~ B4[Validate waste uploads<br/>→ validated] ~~~ B5[Handle incidents<br/>→ resolved] ~~~ B6[Publish the schedule<br/>→ assignment_manuals + routePlans] ~~~ B7[Publish an announcement<br/>→ announcements] ~~~ B8[Publish an event<br/>→ events · separate desk] ~~~ B9[Track event sign-ups<br/>→ participants: attended] ~~~ B10[Sign the trip ticket<br/>→ trip_tickets] ~~~ B11[Manage collection points<br/>→ collectionPoints]
+        B0 --> B2
+        B0 --> B3
+        B0 --> B4
+        B0 --> B5
+        B0 --> B6
+        B0 --> B7
+        B0 --> B8
+        B0 --> B9
+        B0 --> B10
+        B0 --> B11
+    end
+
+    subgraph ISW["6B · ISWIM · /iswim"]
+        I0((Iswim<br/>dispatch))
+        I0 --> I1[Fleet registry<br/>→ trucks] ~~~ I2[Issue a trip ticket<br/>→ trip_tickets] ~~~ I3[Route plans<br/>→ routePlans] ~~~ I4[Delay reports<br/>→ delay_reports] ~~~ I5[Manuals<br/>→ manuals + manual_requests] ~~~ I6[Crew logins<br/>→ users]
+        I0 --> I2
+        I0 --> I3
+        I0 --> I4
+        I0 --> I5
+        I0 --> I6
+    end
+
+    subgraph CH["6C · CITY HALL DSQC · /cityhall"]
+        C0((City Hall<br/>DSQC))
+        C0 --> C1[Complaints desk<br/>reply + resolve<br/>→ complaints: responses] ~~~ C2[SOS command<br/>→ sos_incidents: dispatched] ~~~ C3[Incidents oversight<br/>→ incidents] ~~~ C4[Sign the trip ticket<br/>→ trip_tickets] ~~~ C5[Forward a delay<br/>→ delay_reports: forwarded] ~~~ C6[Send memos<br/>→ memos] ~~~ C7[View the email log<br/>→ email_log] ~~~ C8[District officer accounts<br/>→ users] ~~~ C9[City hall requests<br/>→ collectionRequests]
+        C0 --> C2
+        C0 --> C3
+        C0 --> C4
+        C0 --> C5
+        C0 --> C6
+        C0 --> C7
+        C0 --> C8
+        C0 --> C9
+    end
+
+    subgraph DO["6D · DISTRICT OFFICER · /district-officer"]
+        O0((Officer<br/>alert queue))
+        O0 --> O1[Alert queue<br/>SOS + delays<br/>→ acknowledged] ~~~ O2[Call the barangay<br/>→ calls + call_logs] ~~~ O3[Barangay staff directory<br/>→ users: role admin]
+        O0 --> O2
+        O0 --> O3
+    end
+
+    subgraph CREW["6E · DRIVER AND TRUCK GUIDE · /driver"]
+        V0((Driver<br/>dashboard))
+        V0 --> V1[Pick the truck<br/>guide only → routes] ~~~ V2[Start the route<br/>broadcast the location] ~~~ V3[Create the trip ticket<br/>sign + complete] ~~~ V4[Mark the collection done<br/>→ collected] ~~~ V5[Driver notification to resident<br/>approaching · arrived · passed<br/>→ notifications]
+        V0 --> V2
+        V0 --> V3
+        V0 --> V4
+        V0 --> V5
+    end
+
+    subgraph SH["6F · SHARED BY EVERY DESK"]
+        S0((Shared feed))
+        S0 --> S1[announcements] ~~~ S2[events] ~~~ S3[notifications]
+        S0 --> S2
+        S0 --> S3
+    end
+
+    subgraph BND7["7 · BACK TO THE USER"]
+        N1[(notifications)] --> N2[[Device push<br/>+ in-app banner]] --> N3((Resident sees<br/>the status))
+        N3 -.->|back to the landing page| HOME
+    end
+
+    %% ================== ROUTING AND HAND-OFFS ==================
+    ROLE -->|admin · barangay| B0
+    ROLE -->|iswim| I0
+    ROLE -->|cityHall · DSQC| C0
+    ROLE -->|districtOfficer| O0
+    ROLE -->|driver · truck guide| V0
+
+    RC1 -.-> B3
+    RC2 -.-> B4
+    RC3 -.-> C1
+    RC4 -.-> B5
+    RC5 -.-> B9
+    RC6 -.-> S0
+    RC7 -.-> B1
+
+    B1 -.-> N1
+    B3 -.-> N1
+    B4 -.-> N1
+    B7 -.-> S1
+    B8 -.-> S2
+    C1 -.-> N1
+    C2 -.-> N1
+    C5 -.-> N1
+    V4 -.-> N1
+    V5 --> N1

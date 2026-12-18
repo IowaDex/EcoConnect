@@ -12,7 +12,6 @@ flowchart LR
     ISW@{ shape: person, label: "Iswim" }
     DSQ@{ shape: person, label: "DSQC" }
     DOF@{ shape: person, label: "District Officer" }
-    AUD@{ shape: person, label: "Auditor" }
 
     subgraph SYS["Eco-Connect System"]
         direction TB
@@ -57,7 +56,6 @@ flowchart LR
         UC39([Call DSQC])
         UC40([Call barangay staff])
         UC41([View call history])
-        UC42([View audit log])
     end
 
     AUTH@{ shape: person, label: "«service»\nFirebase Auth" }
@@ -115,8 +113,6 @@ flowchart LR
     DOF --> UC39
     DOF --> UC40
     DOF --> UC41
-    AUD --> UC01
-    AUD --> UC42
 
     UC02 -.->|"«include»"| UC01
     UC12 -.->|"«include»"| UC11
@@ -143,7 +139,7 @@ flowchart LR
 
     classDef uc fill:#ffffff,stroke:#14201a,stroke-width:1.2px,color:#14201a
     classDef svc fill:#ffffff,stroke:#7b8a7f,stroke-width:1.2px,color:#14201a
-    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19,UC20,UC21,UC22,UC23,UC24,UC25,UC26,UC27,UC28,UC29,UC30,UC31,UC32,UC33,UC34,UC35,UC36,UC37,UC38,UC39,UC40,UC41,UC42 uc
+    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19,UC20,UC21,UC22,UC23,UC24,UC25,UC26,UC27,UC28,UC29,UC30,UC31,UC32,UC33,UC34,UC35,UC36,UC37,UC38,UC39,UC40,UC41 uc
     class AUTH,PUSH,MAPS,CALL,DB svc
 ```
 

@@ -11,6 +11,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/eco_loading.dart';
 import '../../../core/widgets/hex_leaf_logo.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../auth/utils/home_route.dart';
 
 /// Page background. Matches the sky in the illustration so the header and the
 /// artwork read as one continuous scene.
@@ -595,6 +596,20 @@ class _EntryPanel extends StatelessWidget {
     // the illustration, so the panel tightens up rather than crowding it out.
     final compact = metrics.isShort;
 
+    // The first decision in the entry flow, made visible: a saved session is
+    // the "already have an account" answer. The router normally redirects such
+    // a visitor home before this panel is ever painted, so this state is what
+    // the panel shows when it *is* reached — a resumed session, or a preview
+    // that renders the hero without the router in front of it.
+    final session = context.watch<AuthProvider?>()?.currentUser;
+    final resuming = session != null;
+    final primaryLabel = resuming
+        ? 'Continue as ${session.firstName}'
+        : 'Get Started';
+    final primaryRoute = resuming
+        ? homeForRole(session.role, crewRole: session.crewRole)
+        : '/signup';
+
     return TweenAnimationBuilder<double>(
       // The AnimatedSize above reveals the sheet by growing its window; this
       // fades and lifts the sheet itself, so the panel arrives softly instead
@@ -648,8 +663,10 @@ class _EntryPanel extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Smarter waste collection\n'
-                          'for Barangay ${ServiceArea.barangay}',
+                          resuming
+                              ? 'Welcome back,\n${session.firstName}'
+                              : 'Smarter waste collection\n'
+                                    'for Barangay ${ServiceArea.barangay}',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: compact
@@ -694,7 +711,7 @@ class _EntryPanel extends StatelessWidget {
                       height: compact ? 44 : metrics.scale(58, 66),
                       child: _PressScale(
                         child: FilledButton(
-                          onPressed: () => context.go('/signup'),
+                          onPressed: () => context.go(primaryRoute),
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: const Color(0xFF14501C),
@@ -720,7 +737,13 @@ class _EntryPanel extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('Get Started'),
+                              Flexible(
+                                child: Text(
+                                  primaryLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                               SizedBox(width: compact ? 8 : 10),
                               // The arrow rides in its own pale-green disc, so
                               // it sits on the button's centre line instead of
@@ -774,7 +797,13 @@ class _EntryPanel extends StatelessWidget {
                               letterSpacing: 0.2,
                             ),
                           ),
-                          child: const Text('I already have an account'),
+                          child: Text(
+                            resuming
+                                ? 'Use another account'
+                                : 'I already have an account',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ),

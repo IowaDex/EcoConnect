@@ -106,7 +106,6 @@ class ProvisioningService {
             'admin',
             'cityHall',
             'districtOfficer',
-            'auditor',
           ],
         )
         .snapshots()
@@ -142,9 +141,8 @@ class ProvisioningService {
             UserRole.districtOfficer => 1,
             UserRole.iswim => 2,
             UserRole.admin => 3,
-            UserRole.auditor => 4,
-            UserRole.driver => 5,
-            UserRole.user => 6,
+            UserRole.driver => 4,
+            UserRole.user => 5,
           };
           accounts.sort((a, b) {
             final byRole = rank(a.role).compareTo(rank(b.role));

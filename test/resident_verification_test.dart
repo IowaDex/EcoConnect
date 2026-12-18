@@ -63,7 +63,7 @@ void main() {
         UserRole.admin,
         UserRole.iswim,
         UserRole.cityHall,
-        UserRole.auditor,
+        UserRole.districtOfficer,
       ]) {
         expect(
           AppUser(

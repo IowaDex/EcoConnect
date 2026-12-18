@@ -72,7 +72,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 UserRole.user => '/user',
                 UserRole.iswim => '/iswim',
                 UserRole.cityHall => '/cityhall',
-                UserRole.auditor => '/audit-log',
                 UserRole.districtOfficer => '/district-officer',
               }),
               actions: [

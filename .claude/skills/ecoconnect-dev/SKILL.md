@@ -106,7 +106,7 @@ Commit or push only when asked.
   adding more auth features.
 - Admin roles: the first admin is promoted by hand in the Firebase console
   (set `role: "admin"` on their `users/{uid}` doc); after that admins promote
-  others in the app. Role changes, approvals and deletes are logged to the
-  append-only `admin_audit` collection.
+  others in the app. There is no audit log any more — do not add writes to
+  `admin_audit`; that collection and its triggers were removed.
 - Avatars are inline base64 in `users/{uid}.photoUrl`, capped at 150 KB by the
   rules. Move them to Firebase Storage if profiles grow.

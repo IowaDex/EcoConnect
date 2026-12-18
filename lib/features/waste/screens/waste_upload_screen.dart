@@ -261,7 +261,40 @@ class _WasteUploadScreenState extends State<WasteUploadScreen> {
                                 color: AppColors.inkMuted,
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Not allowed: ${_category.notAllowed.join(', ')}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                height: 1.4,
+                                color: AppColors.error,
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => context.push(
+                                  '/waste-guide?category=${_category.name}',
+                                ),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: const Size(0, 34),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: const Icon(
+                                  Icons.menu_book_outlined,
+                                  size: 15,
+                                ),
+                                label: const Text(
+                                  'See allowable and unallowable items',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
                             TextFormField(
                               controller: _quantity,
                               decoration: const InputDecoration(

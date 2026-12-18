@@ -1,0 +1,131 @@
+%% EcoConnect — whole system, draw.io safe.
+%% draw.io: Arrange > Insert > Advanced > Mermaid > paste this.
+%% No classDef / init directive on purpose: draw.io applies its own theme.
+flowchart TD
+    START([Open the app]) --> LAND[Landing page<br/>splash + hero panel]
+    LAND --> SESS{Session exists?}
+
+    SESS -->|Yes — already have an account| LOGIN[Login screen]
+    SESS -->|No| SIGNUP[Sign up]
+
+    SIGNUP --> FORM[Fill in the form<br/>upload a valid ID]
+    FORM --> AUTH[Firebase Auth<br/>creates the login]
+    AUTH --> MAIL{Email verified?}
+    MAIL -->|No| MAILC[Enter the emailed code]
+    MAILC --> MAIL
+
+    LOGIN --> SIGNIN[Firebase Auth<br/>signs the user in]
+
+    MAIL -->|Yes| IDC{ID verified by<br/>the barangay?}
+    SIGNIN --> IDC
+
+    IDC -->|No — resident| IDU[Upload a valid ID<br/>/verify-identity]
+    IDU --> IDR[Barangay staff<br/>review the ID]
+    IDR --> IDC
+    IDC -->|Yes| ROLE{Role on the account}
+
+    subgraph RES["1 · RESIDENT · /user"]
+        direction TB
+        R0[Dashboard<br/>track the truck · open counts]
+        R1[Community feed]
+        R1 --> R1a[Announcements<br/>official notices]
+        R1 --> R1b[Events<br/>apply / join]
+        R1 --> R1c[Posts<br/>neighbour feed]
+        R1 --> R1d[Complaints<br/>file + follow up]
+        R2[Collection schedule<br/>/schedule]
+        R3[Verify I.D<br/>/verify-identity]
+        R4[Requests<br/>pickup · uncollected · uploads]
+        R5[Alerts · notifications<br/>Ask Eco AI]
+        R0 --> R1
+        R0 --> R2
+        R0 --> R3
+        R0 --> R4
+        R0 --> R5
+    end
+
+    subgraph BRG["2 · BARANGAY ADMIN · /admin-dashboard"]
+        direction TB
+        B0[Dashboard<br/>attention queue]
+        B1[Verify resident I.D<br/>/verification]
+        B2[Collection schedule<br/>/assignments]
+        B3[Announcements and Events<br/>two separate desks]
+        B4[Truck guides<br/>/accounts · crew logins]
+        B5[Incidents · requests<br/>waste validation]
+        B6[Trip tickets · signatures<br/>delays · SOS · calls · memos]
+        B0 --> B1
+        B0 --> B2
+        B0 --> B3
+        B0 --> B4
+        B0 --> B5
+        B0 --> B6
+    end
+
+    subgraph ISW["3 · ISWIM · /iswim"]
+        direction TB
+        I0[Dispatch dashboard<br/>/iswim]
+        I1[Fleet register<br/>/fleet · /trucks]
+        I2[Trip tickets<br/>/tickets · /iswim/new-ticket]
+        I3[Route plans and delays<br/>/routes · /delays]
+        I4[Manuals and requests<br/>/manuals · /manual-requests]
+        I5[Crew logins<br/>/accounts]
+        I0 --> I1
+        I0 --> I2
+        I0 --> I3
+        I0 --> I4
+        I0 --> I5
+    end
+
+    subgraph CH["4 · CITY HALL · DSQC · /cityhall"]
+        direction TB
+        C0[DSQC dashboard<br/>/cityhall]
+        C1[Complaints desk<br/>/complaints]
+        C2[SOS and incidents<br/>/sos · /incidents]
+        C3[Trip tickets<br/>/tickets]
+        C4[Delays · memos<br/>email log]
+        C5[City hall requests<br/>district officers]
+        C6[Manuals and assignments<br/>/manuals · /assignments]
+        C0 --> C1
+        C0 --> C2
+        C0 --> C3
+        C0 --> C4
+        C0 --> C5
+        C0 --> C6
+    end
+
+    subgraph DO["5 · DISTRICT OFFICER · /district-officer"]
+        direction TB
+        D0[Alert queue<br/>/district-officer]
+        D1[Calls<br/>/district-officer/calls]
+        D2[Barangay staff directory<br/>/district-officer/staff]
+        D3[Delays and SOS<br/>/delays · /sos]
+        D0 --> D1
+        D0 --> D2
+        D0 --> D3
+    end
+
+    subgraph DRV["6 · DRIVER AND TRUCK GUIDE"]
+        direction TB
+        V0[Truck picker<br/>/driver-trucks · guide only]
+        V1[Driver dashboard<br/>/driver]
+        V2[My routes · completed<br/>/driver-routes · /driver-completed]
+        V3[Trip tickets<br/>/driver-tickets]
+        V4[Profile · collection schedule]
+        V0 --> V1
+        V1 --> V2
+        V1 --> V3
+        V1 --> V4
+    end
+
+    SHARED[Shared by every desk<br/>Announcements · Events · Notifications]
+
+    ROLE -->|resident| R0
+    ROLE -->|admin| B0
+    ROLE -->|iswim| I0
+    ROLE -->|cityHall| C0
+    ROLE -->|districtOfficer| D0
+    ROLE -->|driver| V1
+    ROLE -->|guide| V0
+
+    R1 -.-> SHARED
+    B3 -.-> SHARED
+    C0 -.-> SHARED

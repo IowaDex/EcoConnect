@@ -11,7 +11,8 @@ import '../../../core/utils/app_logger.dart';
 ///
 /// The payload includes a `notification` block, so Android and iOS display it
 /// without extra work. The app only needs to register the device token and
-/// keep it fresh.
+/// keep it fresh. On the web this handler is not used: the service worker in
+/// `web/firebase-messaging-sw.js` receives pushes while the site is closed.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // No Firebase.initializeApp here: the Flutter engine already bootstrapped
@@ -24,7 +25,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 ///
 /// Each signed-in account gets one token document at
 /// `users/{uid}/devices/{token}`. The Cloud Function that watches the
-/// `notifications` collection reads those documents and sends the push.
+/// `notifications` collection reads those documents and sends the push, so the
+/// notification still arrives when the app or the website is closed.
 class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService _instance = PushNotificationService._();
@@ -38,19 +40,21 @@ class PushNotificationService {
   String? _registeredUid;
   String? _registeredToken;
 
+  /// The Web Push certificate from Firebase Console > Cloud Messaging. Only
+  /// the web build needs it; mobile uses the platform's own push service.
+  String? get _vapidKey {
+    final key = dotenv.env['FIREBASE_VAPID_KEY']?.trim();
+    return (key == null || key.isEmpty) ? null : key;
+  }
+
   /// Asks for permission and wires the foreground/refresh handlers once.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
 
-    if (kIsWeb) {
-      // Web push needs a service worker and a VAPID key. The mobile builds are
-      // the primary target; the in-app banner still covers the open web app.
-      AppLogger.info('Push notifications: web registration skipped');
-      return;
+    if (!kIsWeb) {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     }
-
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     try {
       final settings = await _messaging.requestPermission(
@@ -82,20 +86,27 @@ class PushNotificationService {
 
   /// Saves the current device token for [uid]. Safe to call on every login.
   Future<void> registerForUser(String uid) async {
-    if (kIsWeb || uid.isEmpty) return;
+    if (uid.isEmpty) return;
+    final vapidKey = _vapidKey;
+    if (kIsWeb && vapidKey == null) {
+      // Web push needs the VAPID key from Firebase Console > Cloud Messaging
+      // (Project settings > Cloud Messaging > Web Push certificates). Without
+      // it the browser cannot subscribe, so skip quietly instead of failing
+      // every login.
+      AppLogger.info(
+        'Push notifications: FIREBASE_VAPID_KEY is not set, web push skipped',
+      );
+      return;
+    }
     _registeredUid = uid;
     try {
       // ignore: deprecated_member_use
-      var token = await _messaging.getToken(
-        vapidKey: dotenv.env['FIREBASE_VAPID_KEY'],
-      );
+      var token = await _messaging.getToken(vapidKey: vapidKey);
       if (token == null || token.isEmpty) {
         // On iOS the APNs token can arrive a moment after permission.
         await Future<void>.delayed(const Duration(seconds: 2));
         // ignore: deprecated_member_use
-        token = await _messaging.getToken(
-          vapidKey: dotenv.env['FIREBASE_VAPID_KEY'],
-        );
+        token = await _messaging.getToken(vapidKey: vapidKey);
       }
       if (token == null || token.isEmpty) return;
       await _saveToken(uid, token);
@@ -114,7 +125,7 @@ class PushNotificationService {
           .doc(_safeId(token))
           .set({
             'token': token,
-            'platform': defaultTargetPlatform.name,
+            'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
     } catch (e) {

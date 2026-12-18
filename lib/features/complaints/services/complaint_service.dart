@@ -135,33 +135,9 @@ class ComplaintService {
     );
   }
 
-  /// The resident's side of the conversation. Only their own reply is added
-  /// (never a status change); the rules allow it while the complaint is open.
-  Future<void> residentReply({
-    required Complaint complaint,
-    required String message,
-    required String byName,
-  }) async {
-    final text = message.trim();
-    if (text.isEmpty) throw ArgumentError('Write a message first.');
-    final reply = ComplaintResponse(
-      message: text,
-      byName: byName,
-      byRole: 'resident',
-    );
-
-    await _col.doc(complaint.id).update({
-      'responses': FieldValue.arrayUnion([reply.toMap()]),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    await _notifications.notifyCityHall(
-      title: 'Resident reply · ${complaint.referenceNo}',
-      body: '$byName: $text',
-      type: AppNotificationType.complaint,
-      data: {'complaintId': complaint.id, 'kind': 'complaintReply'},
-    );
-  }
+  /// The resident's side of the conversation is deliberately gone: a complaint
+  /// is a one-way report and City Hall answers it. There is no resident reply
+  /// to write, so nothing here notifies City Hall of one.
 
   Future<void> updateStatus({
     required Complaint complaint,

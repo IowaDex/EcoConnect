@@ -31,6 +31,7 @@ import '../../requests/models/collection_request.dart';
 import '../../requests/services/collection_request_service.dart';
 import '../../route/models/collection_route.dart';
 import '../../route/services/route_service.dart';
+import '../../verification/models/rejection_reason.dart';
 import '../../verification/services/verification_service.dart';
 import '../widgets/profile_sheet.dart';
 import '../widgets/user_avatar.dart';
@@ -92,8 +93,9 @@ class _UserScreenState extends State<UserScreen> {
                       const SectionLabel('QUICK ACTIONS'),
                       const SizedBox(height: 4),
                       const Text(
-                        'Only truck tracking is open for now. The rest unlocks '
-                        'once barangay staff verify your account.',
+                        'Only truck tracking and the waste guide are open for '
+                        'now. The rest unlocks once barangay staff verify your '
+                        'account.',
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.45,
@@ -197,6 +199,11 @@ class _UserScreenState extends State<UserScreen> {
       lockedNote: 'see your past uploads',
     ),
     QuickAction(
+      label: 'Waste guide',
+      icon: Icons.menu_book_outlined,
+      route: '/waste-guide',
+    ),
+    QuickAction(
       label: 'Verify my ID',
       icon: Icons.badge_outlined,
       route: '/verify-identity',
@@ -229,10 +236,13 @@ class _UserScreenState extends State<UserScreen> {
 
   /// Every shortcut is locked while the account waits for barangay
   /// verification. ID verification is handled by the card above, so that
-  /// shortcut is left out instead of shown as locked.
+  /// shortcut is left out instead of shown as locked. The waste guide is
+  /// reference material, not an action, so it stays readable.
   List<QuickAction> get _restrictedActions => [
     for (final action in _actions)
-      if (action.route != '/verify-identity')
+      if (action.route == '/waste-guide')
+        action
+      else if (action.route != '/verify-identity')
         QuickAction(
           label: action.label,
           icon: action.icon,
@@ -650,9 +660,8 @@ class _VerificationGateCardState extends State<_VerificationGateCard> {
           const SizedBox(height: 10),
           Text(
             rejected
-                ? 'Barangay staff could not accept your last ID'
-                      '${reason == null || reason.isEmpty ? '.' : ': $reason'} '
-                      'Upload a clearer photo to try again.'
+                ? 'Barangay staff could not accept your last ID. '
+                      '${RejectionReason.messageFor(reason)}'
                 : 'Your sign-up ID is with barangay staff. You can track the '
                       'collection truck while you wait; waste uploads, pickup '
                       'requests, complaints and community unlock after '
@@ -704,7 +713,8 @@ class _VerificationNotice extends StatelessWidget {
     final rejected = user.verificationStatus == VerificationStatus.rejected;
     return EcoBanner(
       message: rejected
-          ? 'Your government ID was rejected. ${user.rejectionReason ?? 'Please submit a clearer document.'}'
+          ? 'Your government ID was rejected. '
+                '${RejectionReason.messageFor(user.rejectionReason)}'
           : 'Your government account is pending verification. Special collection requests unlock after barangay staff approve your ID.',
       icon: rejected ? Icons.gpp_bad_outlined : Icons.hourglass_top_rounded,
       color: rejected ? AppColors.error : AppColors.warning,

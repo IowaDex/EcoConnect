@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EcoConnect - Whole System Flowchart</title>
+<style>
+  :root { --bg:#0f1420; --panel:rgba(18,24,38,.72); --line:#26314a; --ink:#e8eefc; --muted:#8ea0c0; }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,.055) 1px, transparent 0) 0 0 / 22px 22px,
+      var(--bg);
+    color:var(--ink); font-family:"Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  header { padding:28px 30px 4px; }
+  h1 { margin:0; font-size:19px; font-weight:700; }
+  p.sub { margin:7px 0 0; color:var(--muted); font-size:12.5px; line-height:1.6; }
+  main { padding:16px 24px 24px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 16px 6px;
+            box-shadow:0 18px 40px rgba(0,0,0,.28); }
+  .diagram { display:flex; justify-content:center; overflow:auto; padding:2px 0 14px; }
+  .mermaid { min-width:0; }
+  footer { padding:0 30px 40px; color:var(--muted); font-size:12px; line-height:1.7; }
+  code { background:#1a2233; padding:1px 5px; border-radius:5px; color:#cfe0ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EcoConnect - Whole System Flowchart</h1>
+  <p class="sub">Entry and identity at the top, the six desks the role decision opens, then the shared feed. Mirrors <code>authRedirect</code> and <code>homeForRole</code>.</p>
+</header>
+<main>
+  <section>
+    <div class="diagram">
+      <pre class="mermaid">
+flowchart TD
+    START([Open the app]):::start --> LAND[Landing page&lt;br/&gt;splash + hero panel]:::box
+    LAND --> ACC{Already Have an&lt;br/&gt;Account?}:::decision
+    SESSNOTE[Session exists?&lt;br/&gt;saved login = Yes]:::shared -.-> ACC
+
+    ACC -->|Yes| LOGIN[Login screen]:::box
+    ACC -->|No| SIGNUP[Sign up]:::box
+
+    SIGNUP --> FORM[Fill in the form&lt;br/&gt;upload a valid ID]:::box
+    FORM --> AUTH[Firebase Auth&lt;br/&gt;creates the login]:::box
+    AUTH --> MAIL{Email&lt;br/&gt;verified?}:::decision
+    MAIL -->|No| MAILC[Enter the emailed code]:::warn
+    MAILC --> MAIL
+
+    LOGIN --> SIGNIN[Firebase Auth&lt;br/&gt;signs the user in]:::box
+
+    MAIL -->|Yes| IDC{ID verified by&lt;br/&gt;the barangay?}:::decision
+    SIGNIN --> IDC
+
+    IDC -->|No · resident| IDU[Upload a valid ID&lt;br/&gt;/verify-identity]:::warn
+    IDU --> IDR[Barangay staff&lt;br/&gt;review the ID]:::warn
+    IDR --> IDC
+    IDC -->|Yes| ROLE{Role on&lt;br/&gt;the account}:::decision
+
+    subgraph RES["1 · RESIDENT · /user"]
+        direction TB
+        R0[Dashboard&lt;br/&gt;track the truck · open counts]:::box
+        R1[Community feed]:::box
+        R1 --> R1a[Announcements&lt;br/&gt;official notices]:::box
+        R1 --> R1b[Events&lt;br/&gt;apply / join]:::box
+        R1 --> R1c[Posts&lt;br/&gt;neighbour feed]:::box
+        R1 --> R1d[Complaints&lt;br/&gt;file + follow up]:::box
+        R2[Collection schedule&lt;br/&gt;/schedule]:::box
+        R3[Verify I.D&lt;br/&gt;/verify-identity]:::box
+        R4[Requests&lt;br/&gt;pickup · uncollected · uploads]:::box
+        R5[Alerts · notifications&lt;br/&gt;Ask Eco AI]:::box
+        R0 --> R1
+        R0 --> R2
+        R0 --> R3
+        R0 --> R4
+        R0 --> R5
+    end
+
+    subgraph BRG["2 · BARANGAY ADMIN · /admin-dashboard"]
+        direction TB
+        B0[Dashboard&lt;br/&gt;attention queue]:::box
+        B1[Verify resident I.D&lt;br/&gt;/verification]:::box
+        B2[Collection schedule&lt;br/&gt;/assignments]:::box
+        B3[Announcements and Events&lt;br/&gt;two separate desks]:::box
+        B4[Truck guides&lt;br/&gt;/accounts · crew logins]:::box
+        B5[Incidents · requests&lt;br/&gt;waste validation]:::box
+        B6[Trip tickets · signatures&lt;br/&gt;delays · SOS · calls · memos]:::box
+        B0 --> B1
+        B0 --> B2
+        B0 --> B3
+        B0 --> B4
+        B0 --> B5
+        B0 --> B6
+    end
+
+    subgraph ISW["3 · ISWIM · /iswim"]
+        direction TB
+        I0[Dispatch dashboard&lt;br/&gt;/iswim]:::box
+        I1[Fleet register&lt;br/&gt;/fleet · /trucks]:::box
+        I2[Trip tickets&lt;br/&gt;/tickets · /iswim/new-ticket]:::box
+        I3[Route plans and delays&lt;br/&gt;/routes · /delays]:::box
+        I4[Manuals and requests&lt;br/&gt;/manuals · /manual-requests]:::box
+        I5[Crew logins&lt;br/&gt;/accounts]:::box
+        I0 --> I1
+        I0 --> I2
+        I0 --> I3
+        I0 --> I4
+        I0 --> I5
+    end
+
+    subgraph CH["4 · CITY HALL · DSQC · /cityhall"]
+        direction TB
+        C0[DSQC dashboard&lt;br/&gt;/cityhall]:::box
+        C1[Complaints desk&lt;br/&gt;/complaints]:::box
+        C2[SOS and incidents&lt;br/&gt;/sos · /incidents]:::box
+        C3[Trip tickets&lt;br/&gt;/tickets]:::box
+        C4[Delays · memos&lt;br/&gt;email log]:::box
+        C5[City hall requests&lt;br/&gt;district officers]:::box
+        C6[Manuals and assignments&lt;br/&gt;/manuals · /assignments]:::box
+        C0 --> C1
+        C0 --> C2
+        C0 --> C3
+        C0 --> C4
+        C0 --> C5
+        C0 --> C6
+    end
+
+    subgraph DO["5 · DISTRICT OFFICER · /district-officer"]
+        direction TB
+        D0[Alert queue&lt;br/&gt;/district-officer]:::box
+        D1[Calls&lt;br/&gt;/district-officer/calls]:::box
+        D2[Barangay staff directory&lt;br/&gt;/district-officer/staff]:::box
+        D3[Delays and SOS&lt;br/&gt;/delays · /sos]:::box
+        D0 --> D1
+        D0 --> D2
+        D0 --> D3
+    end
+
+    subgraph DRV["6 · DRIVER AND TRUCK GUIDE"]
+        direction TB
+        V0[Truck picker&lt;br/&gt;/driver-trucks · guide only]:::box
+        V1[Driver dashboard&lt;br/&gt;/driver]:::box
+        V2[My routes · completed&lt;br/&gt;/driver-routes · /driver-completed]:::box
+        V3[Trip tickets&lt;br/&gt;/driver-tickets]:::box
+        V4[Profile · collection schedule]:::box
+        V0 --> V1
+        V1 --> V2
+        V1 --> V3
+        V1 --> V4
+    end
+
+    SHARED[Shared by every desk&lt;br/&gt;Announcements · Events · Notifications]:::shared
+
+    ROLE -->|resident| R0
+    ROLE -->|admin| B0
+    ROLE -->|iswim| I0
+    ROLE -->|cityHall| C0
+    ROLE -->|districtOfficer| D0
+    ROLE -->|driver| V1
+    ROLE -->|guide| V0
+
+    R1 -.-> SHARED
+    B3 -.-> SHARED
+    C0 -.-> SHARED
+
+    classDef start fill:#2e7d32,stroke:#66bb6a,stroke-width:1.5px,color:#eaf7ea
+    classDef box fill:#1b2233,stroke:#4a5670,stroke-width:1.2px,color:#e8eefc
+    classDef decision fill:#151b29,stroke:#5c6a8a,stroke-width:1.2px,color:#e8eefc
+    classDef warn fill:#3a2a12,stroke:#c98a2e,stroke-width:1.2px,color:#f6e3c4
+    classDef shared fill:#1a2438,stroke:#7aa2ff,stroke-width:1.2px,color:#dce6ff
+      </pre>
+    </div>
+  </section>
+</main>
+<footer>Raw Mermaid: <code>FLOWCHART.mmd</code>. No branch leads to <code>/audit-log</code> - the audit log was removed.</footer>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: true,
+    securityLevel: "loose",
+    theme: "base",
+    themeVariables: {
+      background: "#0f1420",
+      primaryColor: "#1b2233",
+      primaryTextColor: "#e8eefc",
+      primaryBorderColor: "#4a5670",
+      lineColor: "#8ea0c0",
+      secondaryColor: "#151b29",
+      tertiaryColor: "#121826",
+      fontFamily: "Segoe UI, Arial, sans-serif",
+      fontSize: "13px"
+    },
+    flowchart: { curve: "basis", padding: 14, nodeSpacing: 34, rankSpacing: 46 }
+  });
+</script>
+</body>
+</html>

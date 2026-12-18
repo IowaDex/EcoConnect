@@ -12,8 +12,10 @@ import '../models/complaint.dart';
 import '../services/complaint_service.dart';
 
 /// Shared complaint thread used by the resident tracker and the City Hall
-/// desk. Both sides can write: City Hall replies and moves the status, the
-/// resident replies while the complaint is open. The thread updates live.
+/// desk. Only City Hall writes: it replies and moves the status. The resident
+/// reads the thread — there is no resident response, so a complaint is a
+/// one-way report with an official answer at the end of it. The thread updates
+/// live.
 class ComplaintDetailSheet extends StatefulWidget {
   const ComplaintDetailSheet({
     super.key,
@@ -49,37 +51,21 @@ class _ComplaintDetailSheetState extends State<ComplaintDetailSheet> {
 
   Future<void> _send(Complaint complaint) async {
     final message = _reply.text.trim();
-    if (widget.canRespond) {
-      if (message.isEmpty && _status == complaint.status) {
-        AppFeedback.error(context, 'Write a reply or change the status.');
-        return;
-      }
-    } else if (message.isEmpty) {
-      AppFeedback.error(context, 'Write your message first.');
+    if (message.isEmpty && _status == complaint.status) {
+      AppFeedback.error(context, 'Write a reply or change the status.');
       return;
     }
     setState(() => _busy = true);
     try {
-      if (widget.canRespond) {
-        await ComplaintService().respond(
-          complaint: complaint,
-          message: message,
-          status: _status,
-          byName: widget.byName,
-        );
-      } else {
-        await ComplaintService().residentReply(
-          complaint: complaint,
-          message: message,
-          byName: widget.byName,
-        );
-      }
+      await ComplaintService().respond(
+        complaint: complaint,
+        message: message,
+        status: _status,
+        byName: widget.byName,
+      );
       if (!mounted) return;
       _reply.clear();
-      AppFeedback.success(
-        context,
-        widget.canRespond ? 'Reply sent to the resident' : 'Sent to City Hall',
-      );
+      AppFeedback.success(context, 'Reply sent to the resident');
     } catch (e) {
       if (mounted) AppFeedback.error(context, AppFeedback.describe(e));
     } finally {
@@ -245,29 +231,18 @@ class _ComplaintDetailSheetState extends State<ComplaintDetailSheet> {
           ),
           const SizedBox(height: 14),
           _sendButton(complaint, 'Send reply'),
-        ] else if (complaint.status.isOpen) ...[
-          const SizedBox(height: 18),
-          const SectionHeader(title: 'Reply to City Hall'),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _reply,
-            minLines: 2,
-            maxLines: 5,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Your message',
-              hintText: 'Add details or answer City Hall’s question',
-            ),
-          ),
-          const SizedBox(height: 6),
-          _sendButton(complaint, 'Send to City Hall'),
         ] else ...[
+          // The resident side is read-only: no reply box. City Hall answers
+          // here and the resident follows the status.
           const SizedBox(height: 16),
           Text(
-            'This complaint is ${complaint.status.label.toLowerCase()}, so '
-            'replies are closed. File a new complaint if the problem '
-            'comes back.',
+            complaint.status.isOpen
+                ? 'City Hall will answer in this thread. Replies are closed on '
+                      'the resident side — file a new complaint if the problem '
+                      'changes.'
+                : 'This complaint is ${complaint.status.label.toLowerCase()}, '
+                      'so the thread is closed. File a new complaint if the '
+                      'problem comes back.',
             style: const TextStyle(fontSize: 10, color: AppColors.inkMuted),
           ),
         ],

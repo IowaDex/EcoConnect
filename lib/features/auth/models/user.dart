@@ -12,7 +12,6 @@ enum UserRole {
   iswim,
   cityHall,
   districtOfficer,
-  auditor,
 }
 
 extension UserRoleX on UserRole {
@@ -24,7 +23,6 @@ extension UserRoleX on UserRole {
     UserRole.iswim => 'Iswim',
     UserRole.cityHall => 'City Hall · DSQC',
     UserRole.districtOfficer => 'District Officer',
-    UserRole.auditor => 'Audit viewer',
   };
 
   /// True for every role that signs a trip ticket.

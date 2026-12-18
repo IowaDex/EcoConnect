@@ -199,7 +199,6 @@ const SOURCE = `flowchart TD
         R0 -- "iswim" --> R4["/iswim<br/>Iswim - dispatch"]
         R0 -- "cityHall" --> R5["/cityhall<br/>DSQC - Super admin"]
         R0 -- "districtOfficer" --> R7["/district-officer<br/>District Officer"]
-        R0 -- "auditor" --> R6["/audit-log<br/>Read only"]
     end
 
     %% ================= 3. RESIDENT =================
@@ -275,7 +274,6 @@ const SOURCE = `flowchart TD
         R5 --> C1["Account provisioning<br/>/accounts<br/>staff, officers and Iswim"]
         R5 --> C2["Fleet registry<br/>/fleet"]
         R5 --> C3["Complaints and requests<br/>/complaints · /cityhall-requests"]
-        R5 --> C4["Audit log<br/>/audit-log"]
         R5 --> C5["Email log<br/>/email-log"]
         DLY --> C6["Reviews the delay report<br/>/delays · stage: at DSQC"]
         C1 -- "Creates the District Officer login" --> C7["users/{uid}<br/>role: districtOfficer"]

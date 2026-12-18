@@ -196,9 +196,10 @@ service cloud.firestore {
       //  1. self sign-up — residents only, pending until the barangay checks
       //     their ID. Confirming their email (the Firebase link) and that ID
       //     check both come before they may sign in;
-      //  2. City Hall provisions every crew, staff and Iswim login, and Iswim
-      //     provisions its own colleagues and the crew logins. Those profiles
-      //     arrive already active. The barangay creates no accounts.
+      //  2. City Hall provisions every staff and Iswim login, Iswim provisions
+      //     its own colleagues and the crew logins, and the barangay mints the
+      //     crew logins for its own trucks. Those profiles arrive already
+      //     active.
       allow create: if (isSelf(userId)
         && !isRemoved(userId)
         && request.resource.data.role == 'user'
@@ -216,14 +217,14 @@ service cloud.firestore {
         || (isCityHall()
           && !isRemoved(userId)
           && request.resource.data.role in
-               ['iswim', 'driver', 'admin', 'cityHall', 'districtOfficer', 'auditor']
+               ['iswim', 'driver', 'admin', 'cityHall', 'districtOfficer']
           && request.resource.data.accountStatus == 'active'
           && (!('accountType' in request.resource.data)
               || request.resource.data.accountType in ['resident', 'government'])
           && !('points' in request.resource.data)
           && photoOk(request.resource.data))
         // Iswim provisions its own colleagues and the crew logins. It can
-        // never mint a barangay, City Hall or audit account.
+        // never mint a barangay or City Hall account.
         || (isIswim()
           && !isRemoved(userId)
           && request.resource.data.role in ['iswim', 'driver']
@@ -231,9 +232,20 @@ service cloud.firestore {
           && (!('accountType' in request.resource.data)
               || request.resource.data.accountType in ['resident', 'government'])
           && !('points' in request.resource.data)
+          && photoOk(request.resource.data))
+        // The barangay hires the guide who rides its trucks, so it mints the
+        // crew logins for its own fleet. Driver and guide only: an Iswim, City
+        // Hall or barangay-staff login still belongs to the desk that owns it.
+        || (isAdmin()
+          && !isRemoved(userId)
+          && request.resource.data.role == 'driver'
+          && request.resource.data.accountStatus == 'active'
+          && (!('accountType' in request.resource.data)
+              || request.resource.data.accountType in ['resident', 'government'])
+          && !('points' in request.resource.data)
           && photoOk(request.resource.data));
-      // The barangay cannot mint accounts. It reviews the ones that arrive
-      // (see the update rule below), but provisioning belongs to City Hall.
+      // The barangay reviews the accounts that arrive (see the update rule
+      // below) and mints its own crew; everything else is City Hall's.
       allow update: if (isSelf(userId)
           && !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['role', 'accountStatus', 'points', 'pointsUpdatedAt',
@@ -361,6 +373,11 @@ service cloud.firestore {
         && request.resource.data.wheelers is int
         && request.resource.data.centerLatitude is number
         && request.resource.data.centerLongitude is number;
+      // The barangay links the crew it just hired onto a plate. Only the two
+      // crew fields move: the truck register itself is still Iswim's.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['driverAccountId', 'driverName', 'updatedAt']);
       allow delete: if isCityHall();
     }
 
@@ -1018,12 +1035,6 @@ service cloud.firestore {
         && added.byName is string
         && added.byName.size() <= 80
         && added.at is timestamp;
-    }
-
-    // Trusted Cloud Functions append audit entries; clients cannot write them.
-    match /admin_audit/{entryId} {
-      allow read: if isAdmin() || isCityHall() || isAuditViewer();
-      allow create, update, delete: if false;
     }
   }
 }

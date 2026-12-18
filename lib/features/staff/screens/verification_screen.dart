@@ -19,6 +19,7 @@ import '../../dashboard/widgets/role_hero.dart';
 import '../../notifications/widgets/notification_bell.dart';
 import '../../verification/models/verification_request.dart';
 import '../../verification/services/verification_service.dart';
+import '../../verification/widgets/rejection_reason_dialog.dart';
 import '../widgets/remove_resident.dart';
 import '../widgets/resident_review_sheet.dart';
 
@@ -216,45 +217,12 @@ class _ResidentsTabState extends State<_ResidentsTab> {
         ((user['registrationStatus'] as String?) ?? 'accepted') == 'pending';
     String? reason;
     if (status == VerificationStatus.rejected) {
-      final controller = TextEditingController();
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Reject account?'),
-          content: TextField(
-            controller: controller,
-            minLines: 3,
-            maxLines: 4,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Reason (shown to the resident)',
-              hintText: 'Explain what needs to be corrected',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-              child: const Text('Reject'),
-            ),
-          ],
-        ),
+      final choice = await showRejectionReasonDialog(
+        context,
+        title: 'Reject account?',
       );
-      reason = controller.text.trim();
-      controller.dispose();
-      if (ok != true) return;
-      // The review sheet already insists on a reason; the quick menu does the
-      // same so a resident never gets a rejection with no explanation.
-      if (reason.isEmpty) {
-        if (mounted) {
-          AppFeedback.error(context, 'Give the resident a reason.');
-        }
-        return;
-      }
+      if (choice == null) return;
+      reason = choice.reason;
     }
     try {
       await _service.setUserVerification(
